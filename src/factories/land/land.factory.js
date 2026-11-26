@@ -2,6 +2,7 @@ import { internal } from '@hapi/boom'
 import { orgIdToSbi } from '../id-lookups.js'
 import { getLandParcels } from '../common-land.js'
 import { faker, safeSeed } from '../common.js'
+import { pointOnSurface } from './grid-reference.js'
 
 const land = {}
 
@@ -121,16 +122,30 @@ export const retrieveCovers = (orgId, sheetId, parcelId, includeGeometries) => {
   }
 }
 
-export const retrieveParcelGeometries = (orgId, { group } = {}) => {
+// The org's parcels, filtered by group if one is given. A group matches the sheetIds that
+// start with it, e.g. SS, SS7, SS76 or SS7607.
+const retrieveParcelsInGroup = (orgId, group) => {
   const { parcelsDetailsGeo } = retrieveOrgLand(orgId)
-  // A group matches the sheetIds that start with it, e.g. SS, SS7, SS76 or SS7607
-  const inGroup = group
-    ? parcelsDetailsGeo.filter(({ parcel }) =>
+  const parcels = parcelsDetailsGeo.map(({ parcel }) => parcel)
+  return group
+    ? parcels.filter((parcel) =>
         String(parcel.properties.sheetId).startsWith(group)
       )
-    : parcelsDetailsGeo
+    : parcels
+}
+
+const roundTo4dp = (value) => Math.round(value * 10_000) / 10_000
+
+export const retrieveParcelCentroids = (orgId, { group } = {}) =>
+  retrieveParcelsInGroup(orgId, group).map((parcel) => {
+    // A point guaranteed to lie inside the parcel, so it's always in the parcel's own sheet
+    const [x, y] = pointOnSurface(parcel.geometry)
+    return { x: roundTo4dp(x), y: roundTo4dp(y) }
+  })
+
+export const retrieveParcelGeometries = (orgId, { group } = {}) => {
   return {
-    features: inGroup.map(({ parcel }) => ({
+    features: retrieveParcelsInGroup(orgId, group).map((parcel) => ({
       id: parcel.id,
       type: 'Feature',
       geometry: parcel.geometry,

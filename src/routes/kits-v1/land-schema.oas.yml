@@ -230,6 +230,55 @@ paths:
               schema:
                 type: string
 
+  /lms/organisation/{organisationId}/centroids:
+    get:
+      tags:
+        - organisation
+      summary: Get parcel centroids for an organisation
+      operationId: getParcelsCentroids
+      description: |
+        Returns one centroid point (x, y) per parcel, optionally filtered by `group`. The
+        response doesn't say which parcel each point belongs to.
+
+        The mock returns a point guaranteed to lie inside each parcel (so always within the
+        parcel's own sheet), in British National Grid (EPSG:27700) metres, rounded to 4 decimal
+        places, in the same order as `/geometries`.
+      parameters:
+        - $ref: '#/components/parameters/organisationId'
+        - name: group
+          in: query
+          required: false
+          description: |
+            Optional group filter: the start of a sheetId, as for `/geometries` (e.g. `SS`, `SS7`,
+            `SS76` or `SS7607`). Only centroids of parcels whose sheetId starts with the group are
+            returned.
+          schema:
+            type: string
+            examples: ['SS76']
+      responses:
+        '200':
+          description: Parcel centroids (empty array if organisationId/group combination results in no match)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Centroid'
+        '403':
+          description: Returned by upstream if organisationId has an invalid format
+          content:
+            text/html:
+              schema:
+                type: string
+        '404':
+          description: |
+            Returned by upstream if organisationId overflows a Java Long (values above
+            9223372036854775807 that still pass the gateway's 19-digit limit).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
 components:
   parameters:
     organisationId:
@@ -328,6 +377,17 @@ components:
                 }
 
   schemas:
+    Centroid:
+      type: object
+      x-validation-source: Centroid.java
+      description: 2D centroid point of a parcel.
+      properties:
+        x:
+          type: number
+          description: X coordinate (easting)
+        y:
+          type: number
+          description: Y coordinate (northing)
     ErrorResponse:
       type: object
       properties:

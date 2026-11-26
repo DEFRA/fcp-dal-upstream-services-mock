@@ -3,6 +3,7 @@ import { createLogger } from '../../common/helpers/logging/logger.js'
 import {
   retrieveCovers,
   retrieveCoversSummary,
+  retrieveParcelCentroids,
   retrieveParcelDetails,
   retrieveParcelGeometries,
   retrieveParcels
@@ -50,6 +51,10 @@ const validateBbox = (request) => {
 
   return bbox
 }
+
+// group is the start of a sheetId (e.g. SS, SS7, SS76 or SS7607): only parcels whose
+// sheetId starts with it are returned. A repeated parameter uses the first value.
+const extractGroup = (request) => [request.query.group].flat()[0]
 
 const extractIncludeGeometries = (request) => {
   const { includeGeometries } = request.query
@@ -140,12 +145,19 @@ export const land = [
       // org (and group) is returned regardless.
       validateBbox(request)
 
-      // group is the start of a sheetId (e.g. SS, SS7, SS76 or SS7607): only parcels whose
-      // sheetId starts with it are returned.
-      const group = [request.query.group].flat()[0]
-
+      const group = extractGroup(request)
       const geometries = retrieveParcelGeometries(organisationId, { group })
       return h.response(geometries)
+    }
+  },
+  {
+    method: 'GET',
+    path: '/lms/organisation/{organisationId}/centroids',
+    handler: async (request, h) => {
+      const organisationId = extractOrganisationId(request)
+      const group = extractGroup(request)
+      const centroids = retrieveParcelCentroids(organisationId, { group })
+      return h.response(centroids)
     }
   }
 ]

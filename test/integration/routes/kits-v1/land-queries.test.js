@@ -1,5 +1,6 @@
 import Hapi from '@hapi/hapi'
 import { emulateUpstreamErrors } from '../../../../src/common/helpers/fail-action.js'
+import { gridReference } from '../../../../src/factories/land/grid-reference.js'
 import { land } from '../../../../src/routes/kits-v1/land.js'
 import { loadSchema } from '../../../../src/utils/validatePayload.js'
 
@@ -447,6 +448,89 @@ describe('Land routes', () => {
         })
         expect(statusCode).toBe(400)
       })
+    })
+  })
+
+  describe('for parcel centroids', () => {
+    // Org 111111111's parcels have sheetIds SS7607 and NY9487
+    const centroidsUrl = (query = '') =>
+      `/lms/organisation/111111111/centroids${query}` // sfd-id-check: allow - organisation ID
+
+    test('should return a point inside each parcel, in the same order as the geometries', async () => {
+      const { result, statusCode } = await server.inject({
+        method: 'GET',
+        url: centroidsUrl()
+      })
+      expect(statusCode).toBe(200)
+      expect(result).toConformToSchema(
+        schema.paths['/lms/organisation/{organisationId}/centroids'].get
+          .responses[200].content['application/json'].schema
+      )
+      expect(result).toEqual([
+        { x: 276943.6521, y: 107664.604 },
+        { x: 394642.2243, y: 587938.2279 }
+      ])
+    })
+
+    test.each([
+      ['SS', [{ x: 276943.6521, y: 107664.604 }]],
+      ['SS7607', [{ x: 276943.6521, y: 107664.604 }]],
+      ['NY9', [{ x: 394642.2243, y: 587938.2279 }]],
+      ['TQ38', []]
+    ])(
+      'should return only the centroids of parcels whose sheetId starts with %s',
+      async (group, expected) => {
+        const { result, statusCode } = await server.inject({
+          method: 'GET',
+          url: centroidsUrl(`?group=${group}`)
+        })
+        expect(statusCode).toBe(200)
+        expect(result).toEqual(expected)
+      }
+    )
+
+    test("should place each centroid in its parcel's own sheet", async () => {
+      const { result: geometries } = await server.inject({
+        method: 'GET',
+        url: '/lms/organisation/111111111/geometries?bbox=0,0,0,0' // sfd-id-check: allow - organisation ID
+      })
+      const { result: centroids } = await server.inject({
+        method: 'GET',
+        url: centroidsUrl()
+      })
+      const sheetOf = ({ x, y }) => gridReference(x, y, 2)
+      expect(centroids.map(sheetOf)).toEqual(
+        geometries.features.map(({ properties }) => properties.sheetId)
+      )
+    })
+
+    test('should return an empty array for an organisation with no land', async () => {
+      const { result, statusCode } = await server.inject({
+        method: 'GET',
+        url: '/lms/organisation/123/centroids'
+      })
+      expect(statusCode).toBe(200)
+      expect(result).toEqual([])
+    })
+
+    test.each([['nonexistent'], ['0.0'], ['-5'], ['99999999999999999999']])(
+      'should return 403 if organisationId is not 1-19 digits (%s)',
+      async (organisationId) => {
+        const { statusCode } = await server.inject({
+          method: 'GET',
+          url: `/lms/organisation/${organisationId}/centroids`
+        })
+        expect(statusCode).toBe(403)
+      }
+    )
+
+    test('should return 404 if organisationId overflows a Java Long', async () => {
+      const { result, statusCode } = await server.inject({
+        method: 'GET',
+        url: '/lms/organisation/9223372036854775808/centroids'
+      })
+      expect(statusCode).toBe(404)
+      expect(result).toEqual({ code: 404, message: 'HTTP 404 Not Found' })
     })
   })
 })
