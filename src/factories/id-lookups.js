@@ -1,5 +1,6 @@
 import fs from 'node:fs'
-import { parcelReference } from './land/grid-reference.js'
+import { generateFarmParcelGeometries } from './land/farm-parcels.js'
+import { areaHectares, parcelReference } from './land/grid-reference.js'
 import { fakeId, faker, safeSeed } from './common.js'
 import {
   fcpBusinessLookupPerformance,
@@ -253,28 +254,24 @@ const validGeometries = JSON.parse(
   fs.readFileSync(new URL('./valid-geometries.json', import.meta.url))
 )
 // Number of parcels for the large-geometries org (9300000). Each parcel adds
-// roughly 2.2KB to the /lms/organisation/{organisationId}/geometries response,
-// so this gives a payload of ~50MB for testing large responses.
+// roughly 2.1KB to the /lms/organisation/{organisationId}/geometries response,
+// so this gives a payload of ~49MB for testing large responses.
 const LARGE_GEOMETRIES_PARCEL_COUNT = 23000
 
-// Built deterministically (no faker) so the payload size is stable. The geometries repeat
-// (each is used ~70 times), so the sheetId comes from the geometry but the parcelId is a
-// sequence number, which keeps every sheetId + parcelId pair unique.
+// Distinct, non-overlapping field-shaped parcels grouped into farms across rural England,
+// built deterministically (no faker) so the payload is stable. The sheetId, parcelId and
+// area all match each parcel's geometry.
 const generateLargeGeometriesParcels = (count) =>
-  Array.from({ length: count }, (_, i) => {
-    const geometry = validGeometries[i % validGeometries.length]
-    return {
-      id: 9300000 + i,
-      properties: {
-        area: String(1000 + (i % 100000) / 10),
-        pendingDigitisation: false,
-        sheetId: parcelReference(geometry).sheetId,
-        parcelId: String(i % 10000).padStart(4, '0')
-      },
-      geometry,
-      uses: []
-    }
-  })
+  generateFarmParcelGeometries(count).map((geometry, i) => ({
+    id: 9300000 + i,
+    properties: {
+      area: areaHectares(geometry).toFixed(4),
+      pendingDigitisation: false,
+      ...parcelReference(geometry)
+    },
+    geometry,
+    uses: []
+  }))
 
 // SBI ranges (all SBIs are 9 digits in the 8xxxxxxxx range):
 // - SFD (sfd-test-data): 850000000-869999999

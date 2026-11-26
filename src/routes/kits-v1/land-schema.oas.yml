@@ -184,12 +184,13 @@ paths:
           in: query
           required: false
           description: |
-            Optional group filter: the start of a sheetId (the parcel's 1 km grid reference), so
-            `SS` is a 100 km square, `SS7` and `SS76` are 10 km and 1 km wide strips, and `SS7607`
-            is a single 1 km sheet. Only parcels whose sheetId starts with the group are returned.
+            Optional group filter: a British National Grid square, e.g. `SS` (100 km), `SS70`
+            (10 km) or `SS7607` (1 km, a single sheet). Only parcels whose sheet lies in that square
+            are returned, so sheet `SS7607` is in `SS`, `SS70` and `SS7607`. The mock returns no
+            parcels for other lengths, such as `SS7`, whose area isn't yet known.
           schema:
             type: string
-            examples: ['SS76']
+            examples: ['SS70']
         - name: historicDate
           in: query
           required: false
@@ -249,12 +250,12 @@ paths:
           in: query
           required: false
           description: |
-            Optional group filter: the start of a sheetId, as for `/geometries` (e.g. `SS`, `SS7`,
-            `SS76` or `SS7607`). Only centroids of parcels whose sheetId starts with the group are
+            Optional group filter: a British National Grid square, as for `/geometries` (e.g. `SS`,
+            `SS70` or `SS7607`). Only centroids of parcels whose sheet lies in that square are
             returned.
           schema:
             type: string
-            examples: ['SS76']
+            examples: ['SS70']
       responses:
         '200':
           description: Parcel centroids (empty array if organisationId/group combination results in no match)

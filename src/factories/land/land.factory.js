@@ -2,7 +2,7 @@ import { internal } from '@hapi/boom'
 import { orgIdToSbi } from '../id-lookups.js'
 import { getLandParcels } from '../common-land.js'
 import { faker, safeSeed } from '../common.js'
-import { pointOnSurface } from './grid-reference.js'
+import { groupOfSheet, pointOnSurface } from './grid-reference.js'
 
 const land = {}
 
@@ -122,14 +122,15 @@ export const retrieveCovers = (orgId, sheetId, parcelId, includeGeometries) => {
   }
 }
 
-// The org's parcels, filtered by group if one is given. A group matches the sheetIds that
-// start with it, e.g. SS, SS7, SS76 or SS7607.
+// The org's parcels, filtered by group if one is given. A group is a national grid square
+// (SS, SS70 or SS7607) and matches the parcels whose sheet lies in it.
 const retrieveParcelsInGroup = (orgId, group) => {
   const { parcelsDetailsGeo } = retrieveOrgLand(orgId)
   const parcels = parcelsDetailsGeo.map(({ parcel }) => parcel)
   return group
-    ? parcels.filter((parcel) =>
-        String(parcel.properties.sheetId).startsWith(group)
+    ? parcels.filter(
+        (parcel) =>
+          groupOfSheet(parcel.properties.sheetId, group.length) === group
       )
     : parcels
 }
