@@ -71,7 +71,7 @@ describe('Fake Land Use data', () => {
     expect(result.data.every((landUse) => landUse.sbi === '822222222')).toBe(
       true
     )
-    expect(result.data[0].lu_code).toBe('FZGZK')
+    expect(result.data[0].lu_code).toBe('OOYCS')
   })
 
   it('should GET same fake generated land use data with pointInTime filter', async () => {
@@ -86,7 +86,7 @@ describe('Fake Land Use data', () => {
     expect(result.data.every((landUse) => landUse.sbi === '822222222')).toBe(
       true
     )
-    expect(result.data[0].lu_code).toBe('FZGZK')
+    expect(result.data[0].lu_code).toBe('OOYCS')
   })
 
   it('should return 404 when pointInTime filter is not conform to the expected pattern', async () => {

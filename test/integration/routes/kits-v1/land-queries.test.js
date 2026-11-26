@@ -32,8 +32,8 @@ describe('Land routes', () => {
       expect(result).toEqual(
         expect.arrayContaining([
           // check some of the static data is returned
-          expect.objectContaining({ parcelId: '1001', sheetId: 'TE0001' }),
-          expect.objectContaining({ parcelId: '1002', sheetId: 'TE0002' })
+          expect.objectContaining({ parcelId: '9466', sheetId: 'SS7607' }),
+          expect.objectContaining({ parcelId: '6493', sheetId: 'NY9487' })
         ])
       )
       expect(result.length).toEqual(2)
@@ -114,8 +114,8 @@ describe('Land routes', () => {
       expect(statusCode).toBe(200)
       expect(result).toEqual(
         expect.arrayContaining([
-          expect.objectContaining({ parcelId: '1001', sheetId: 'TE0001' }),
-          expect.objectContaining({ parcelId: '1002', sheetId: 'TE0002' })
+          expect.objectContaining({ parcelId: '9466', sheetId: 'SS7607' }),
+          expect.objectContaining({ parcelId: '6493', sheetId: 'NY9487' })
         ])
       )
     })
@@ -141,7 +141,7 @@ describe('Land routes', () => {
     test('should return data with geometries omitted by default', async () => {
       const { result, statusCode } = await server.inject({
         method: 'GET',
-        url: '/lms/organisation/111111111/parcel/sheet-id/TE0001/parcel-id/1001/historic/01-Mar-25/land-covers' // sfd-id-check: allow - organisation ID
+        url: '/lms/organisation/111111111/parcel/sheet-id/SS7607/parcel-id/9466/historic/01-Mar-25/land-covers' // sfd-id-check: allow - organisation ID
       })
       expect(statusCode).toBe(200)
       expect(result).toEqual({
@@ -165,7 +165,7 @@ describe('Land routes', () => {
     test('should return data with geometries included when requested', async () => {
       const { result, statusCode } = await server.inject({
         method: 'GET',
-        url: '/lms/organisation/111111111/parcel/sheet-id/TE0001/parcel-id/1001/historic/01-Mar-25/land-covers?includeGeometries=true' // sfd-id-check: allow - organisation ID
+        url: '/lms/organisation/111111111/parcel/sheet-id/SS7607/parcel-id/9466/historic/01-Mar-25/land-covers?includeGeometries=true' // sfd-id-check: allow - organisation ID
       })
       expect(statusCode).toBe(200)
       expect(result).toEqual({
@@ -200,7 +200,7 @@ describe('Land routes', () => {
     test('should return 403 if organisationId is not numeric', async () => {
       const { statusCode } = await server.inject({
         method: 'GET',
-        url: '/lms/organisation/nonexistent/parcel/sheet-id/TE0001/parcel-id/1001/historic/01-Mar-25/land-covers'
+        url: '/lms/organisation/nonexistent/parcel/sheet-id/SS7607/parcel-id/9466/historic/01-Mar-25/land-covers'
       })
       expect(statusCode).toBe(403)
     })
@@ -208,7 +208,7 @@ describe('Land routes', () => {
     test('should return 200 even if organisationId overflows a Java Long (upstream never parses it)', async () => {
       const { result, statusCode } = await server.inject({
         method: 'GET',
-        url: '/lms/organisation/9223372036854775808/parcel/sheet-id/TE0001/parcel-id/1001/historic/01-Mar-25/land-covers'
+        url: '/lms/organisation/9223372036854775808/parcel/sheet-id/SS7607/parcel-id/9466/historic/01-Mar-25/land-covers'
       })
       expect(statusCode).toBe(200)
       expect(result.type).toBe('FeatureCollection')
@@ -217,7 +217,7 @@ describe('Land routes', () => {
     test('should return 403 if historicDate is badly formed', async () => {
       const { statusCode } = await server.inject({
         method: 'GET',
-        url: '/lms/organisation/111111111/parcel/sheet-id/TE0001/parcel-id/1001/historic/invalid/land-covers' // sfd-id-check: allow - organisation ID
+        url: '/lms/organisation/111111111/parcel/sheet-id/SS7607/parcel-id/9466/historic/invalid/land-covers' // sfd-id-check: allow - organisation ID
       })
       expect(statusCode).toBe(403)
     })
@@ -225,7 +225,7 @@ describe('Land routes', () => {
     test('should return 500 if historicDate matches the pattern but cannot be parsed', async () => {
       const { statusCode } = await server.inject({
         method: 'GET',
-        url: '/lms/organisation/111111111/parcel/sheet-id/TE0001/parcel-id/1001/historic/00-AAA-00/land-covers' // sfd-id-check: allow - organisation ID
+        url: '/lms/organisation/111111111/parcel/sheet-id/SS7607/parcel-id/9466/historic/00-AAA-00/land-covers' // sfd-id-check: allow - organisation ID
       })
       expect(statusCode).toBe(500)
     })
@@ -233,7 +233,7 @@ describe('Land routes', () => {
     test('should treat includeGeometries=null as false', async () => {
       const { result, statusCode } = await server.inject({
         method: 'GET',
-        url: '/lms/organisation/111111111/parcel/sheet-id/TE0001/parcel-id/1001/historic/01-Mar-25/land-covers?includeGeometries=null' // sfd-id-check: allow - organisation ID
+        url: '/lms/organisation/111111111/parcel/sheet-id/SS7607/parcel-id/9466/historic/01-Mar-25/land-covers?includeGeometries=null' // sfd-id-check: allow - organisation ID
       })
       expect(statusCode).toBe(200)
       expect(result.features[0].geometry).toBeNull()
@@ -242,7 +242,7 @@ describe('Land routes', () => {
     test('should treat any unrecognised includeGeometries value as false', async () => {
       const { result, statusCode } = await server.inject({
         method: 'GET',
-        url: '/lms/organisation/111111111/parcel/sheet-id/TE0001/parcel-id/1001/historic/01-Mar-25/land-covers?includeGeometries=foo' // sfd-id-check: allow - organisation ID
+        url: '/lms/organisation/111111111/parcel/sheet-id/SS7607/parcel-id/9466/historic/01-Mar-25/land-covers?includeGeometries=foo' // sfd-id-check: allow - organisation ID
       })
       expect(statusCode).toBe(200)
       expect(result.features[0].geometry).toBeNull()
@@ -313,8 +313,8 @@ describe('Land routes', () => {
             id: 7386091,
             type: 'Feature',
             properties: {
-              sheetId: 'TE0001',
-              parcelId: '1001',
+              sheetId: 'SS7607',
+              parcelId: '9466',
               area: '10270.39',
               pendingDigitisation: 'false'
             },
@@ -388,6 +388,65 @@ describe('Land routes', () => {
         url: '/lms/organisation/111111111/geometries?bbox=-1.5,%2B2.0,1,00.1' // sfd-id-check: allow - organisation ID
       })
       expect(statusCode).toBe(200)
+    })
+
+    describe('filtered by group', () => {
+      // Org 111111111's parcels have sheetIds SS7607 (7386091) and NY9487 (7386092)
+      const parcelIdsForGroup = async (group) => {
+        const { result, statusCode } = await server.inject({
+          method: 'GET',
+          url: `/lms/organisation/111111111/geometries?bbox=0,0,0,0&group=${group}` // sfd-id-check: allow - organisation ID
+        })
+        expect(statusCode).toBe(200)
+        return result.features.map(({ id }) => id)
+      }
+
+      test.each([
+        ['SS', [7386091]],
+        ['SS7', [7386091]],
+        ['SS76', [7386091]],
+        ['SS760', [7386091]],
+        ['SS7607', [7386091]],
+        ['NY9', [7386092]]
+      ])(
+        'should return only the parcels whose sheetId starts with %s',
+        async (group, expectedIds) => {
+          expect(await parcelIdsForGroup(group)).toEqual(expectedIds)
+        }
+      )
+
+      test.each([
+        ['a grid square with no parcels', 'TQ38'],
+        ['a 10 km square reference that is not a sheetId prefix', 'SS70'],
+        ['a longer reference than the sheetId', 'SS76071'],
+        ['lower-case letters', 'ss76'],
+        ['an invalid reference', 'not-a-group']
+      ])(
+        'should return no parcels for %s (%s)',
+        async (_description, group) => {
+          expect(await parcelIdsForGroup(group)).toEqual([])
+        }
+      )
+
+      test('should return every parcel when group is empty', async () => {
+        expect(await parcelIdsForGroup('')).toEqual([7386091, 7386092])
+      })
+
+      test('should use the first value when group is repeated', async () => {
+        const { result } = await server.inject({
+          method: 'GET',
+          url: '/lms/organisation/111111111/geometries?bbox=0,0,0,0&group=NY9&group=SS7' // sfd-id-check: allow - organisation ID
+        })
+        expect(result.features.map(({ id }) => id)).toEqual([7386092])
+      })
+
+      test('should still require a bounding box', async () => {
+        const { statusCode } = await server.inject({
+          method: 'GET',
+          url: '/lms/organisation/111111111/geometries?group=SS76' // sfd-id-check: allow - organisation ID
+        })
+        expect(statusCode).toBe(400)
+      })
     })
   })
 })

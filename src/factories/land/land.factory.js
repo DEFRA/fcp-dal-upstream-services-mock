@@ -121,10 +121,16 @@ export const retrieveCovers = (orgId, sheetId, parcelId, includeGeometries) => {
   }
 }
 
-export const retrieveParcelGeometries = (orgId) => {
+export const retrieveParcelGeometries = (orgId, { group } = {}) => {
   const { parcelsDetailsGeo } = retrieveOrgLand(orgId)
+  // A group matches the sheetIds that start with it, e.g. SS, SS7, SS76 or SS7607
+  const inGroup = group
+    ? parcelsDetailsGeo.filter(({ parcel }) =>
+        String(parcel.properties.sheetId).startsWith(group)
+      )
+    : parcelsDetailsGeo
   return {
-    features: parcelsDetailsGeo.map(({ parcel }) => ({
+    features: inGroup.map(({ parcel }) => ({
       id: parcel.id,
       type: 'Feature',
       geometry: parcel.geometry,

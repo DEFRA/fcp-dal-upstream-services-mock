@@ -135,13 +135,16 @@ export const land = [
     handler: async (request, h) => {
       const organisationId = extractOrganisationId(request)
 
-      // bbox is required and validated by the upstream API but the mock doesn't
-      // spatially filter on it - the generated parcel geometries aren't tied to
-      // real-world coordinates, so all the org's parcel geometries are returned
-      // regardless of bbox/historicDate.
+      // bbox is required and validated by the upstream API, but the mock doesn't
+      // spatially filter on it, or on historicDate: every parcel geometry in the
+      // org (and group) is returned regardless.
       validateBbox(request)
 
-      const geometries = retrieveParcelGeometries(organisationId)
+      // group is the start of a sheetId (e.g. SS, SS7, SS76 or SS7607): only parcels whose
+      // sheetId starts with it are returned.
+      const group = [request.query.group].flat()[0]
+
+      const geometries = retrieveParcelGeometries(organisationId, { group })
       return h.response(geometries)
     }
   }

@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import { parcelReference } from './land/grid-reference.js'
 import { fakeId, faker, safeSeed } from './common.js'
 import {
   fcpBusinessLookupPerformance,
@@ -256,19 +257,24 @@ const validGeometries = JSON.parse(
 // so this gives a payload of ~50MB for testing large responses.
 const LARGE_GEOMETRIES_PARCEL_COUNT = 23000
 
-// Built deterministically (no faker) so the payload size is stable.
+// Built deterministically (no faker) so the payload size is stable. The geometries repeat
+// (each is used ~70 times), so the sheetId comes from the geometry but the parcelId is a
+// sequence number, which keeps every sheetId + parcelId pair unique.
 const generateLargeGeometriesParcels = (count) =>
-  Array.from({ length: count }, (_, i) => ({
-    id: 9300000 + i,
-    properties: {
-      area: String(1000 + (i % 100000) / 10),
-      pendingDigitisation: false,
-      sheetId: `LG${String(Math.floor(i / 10000)).padStart(4, '0')}`,
-      parcelId: String(i % 10000).padStart(4, '0')
-    },
-    geometry: validGeometries[i % validGeometries.length],
-    uses: []
-  }))
+  Array.from({ length: count }, (_, i) => {
+    const geometry = validGeometries[i % validGeometries.length]
+    return {
+      id: 9300000 + i,
+      properties: {
+        area: String(1000 + (i % 100000) / 10),
+        pendingDigitisation: false,
+        sheetId: parcelReference(geometry).sheetId,
+        parcelId: String(i % 10000).padStart(4, '0')
+      },
+      geometry,
+      uses: []
+    }
+  })
 
 // SBI ranges (all SBIs are 9 digits in the 8xxxxxxxx range):
 // - SFD (sfd-test-data): 850000000-869999999
@@ -331,8 +337,9 @@ export const orgIdLookup = {
           properties: {
             area: '10270.39',
             pendingDigitisation: false,
-            sheetId: 'TE0001',
-            parcelId: '1001'
+            // Matches where validGeometries[0] is (see land/grid-reference.js)
+            sheetId: 'SS7607',
+            parcelId: '9466'
           },
           geometry: validGeometries[0],
           covers: [
@@ -370,8 +377,9 @@ export const orgIdLookup = {
           properties: {
             area: '10270.39',
             pendingDigitisation: 'false',
-            sheetId: 'TE0002',
-            parcelId: '1002'
+            // Matches where validGeometries[1] is
+            sheetId: 'NY9487',
+            parcelId: '6493'
           },
           geometry: validGeometries[1],
           uses: [{}]

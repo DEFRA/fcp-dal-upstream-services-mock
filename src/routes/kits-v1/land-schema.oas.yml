@@ -183,9 +183,13 @@ paths:
         - name: group
           in: query
           required: false
-          description: Optional group filter. (Not used by mock)
+          description: |
+            Optional group filter: the start of a sheetId (the parcel's 1 km grid reference), so
+            `SS` is a 100 km square, `SS7` and `SS76` are 10 km and 1 km wide strips, and `SS7607`
+            is a single 1 km sheet. Only parcels whose sheetId starts with the group are returned.
           schema:
             type: string
+            examples: ['SS76']
         - name: historicDate
           in: query
           required: false
