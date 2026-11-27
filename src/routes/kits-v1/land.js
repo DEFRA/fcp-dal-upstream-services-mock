@@ -52,8 +52,8 @@ const validateBbox = (request) => {
   return bbox
 }
 
-// group is a national grid square: SS (100 km), SS70 (10 km) or SS7607 (1 km). Only parcels
-// whose sheet lies in it are returned. A repeated parameter uses the first value.
+// group is a sheetId prefix (e.g. SS, SS76 or SS7607): only parcels whose sheetId starts with
+// it are returned. A repeated parameter uses the first value.
 const extractGroup = (request) => [request.query.group].flat()[0]
 
 const extractIncludeGeometries = (request) => {

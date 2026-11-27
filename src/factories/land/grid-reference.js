@@ -148,28 +148,6 @@ export const parcelReference = (geometry) => {
   }
 }
 
-// A sheetId: two letters, two easting digits, then two northing digits, e.g. SS7607
-const SHEET_ID_PATTERN = /^([A-Z]{2})(\d{2})(\d{2})$/
-
-/**
- * Works out which group (national grid square) of a given size a sheet lies in. Like any grid
- * reference, a coarser square keeps the first digits of the easting and of the northing:
- * sheet SS7607 is in SS (100 km), SS70 (10 km) and SS7607 (1 km).
- * @param {string} sheetId - A 1 km sheet reference, e.g. SS7607
- * @param {number} groupSize - Length of the group reference: 2, 4 or 6
- * @returns {string|null} The group, or null for a sheetId that isn't a grid reference or a
- * group size that isn't 2, 4 or 6
- */
-export const groupOfSheet = (sheetId, groupSize) => {
-  const match = SHEET_ID_PATTERN.exec(sheetId)
-  if (!match || ![2, 4, 6].includes(groupSize)) {
-    return null
-  }
-  const [, letters, easting, northing] = match
-  const digits = (groupSize - 2) / 2
-  return `${letters}${easting.slice(0, digits)}${northing.slice(0, digits)}`
-}
-
 /**
  * Calculates the area of a Polygon or MultiPolygon, less any holes.
  * @param {{type: string, coordinates: Array}} geometry - GeoJSON Polygon or MultiPolygon in EPSG:27700

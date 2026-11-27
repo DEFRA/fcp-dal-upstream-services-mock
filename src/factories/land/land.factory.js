@@ -2,7 +2,7 @@ import { internal } from '@hapi/boom'
 import { orgIdToSbi } from '../id-lookups.js'
 import { getLandParcels } from '../common-land.js'
 import { faker, safeSeed } from '../common.js'
-import { groupOfSheet, pointOnSurface } from './grid-reference.js'
+import { pointOnSurface } from './grid-reference.js'
 
 const land = {}
 
@@ -122,16 +122,14 @@ export const retrieveCovers = (orgId, sheetId, parcelId, includeGeometries) => {
   }
 }
 
-// The org's parcels, filtered by group if one is given. A group is a national grid square
-// (SS, SS70 or SS7607) and matches the parcels whose sheet lies in it.
+// The org's parcels, filtered by group if one is given. Like upstream, a group matches the
+// parcels whose sheetId starts with it: SS7607 is in SS, SS7, SS76, SS760 and SS7607. So a
+// 4-character group such as SS76 is a strip 1 km wide and 100 km tall, not a 10 km square.
 const retrieveParcelsInGroup = (orgId, group) => {
   const { parcelsDetailsGeo } = retrieveOrgLand(orgId)
   const parcels = parcelsDetailsGeo.map(({ parcel }) => parcel)
   return group
-    ? parcels.filter(
-        (parcel) =>
-          groupOfSheet(parcel.properties.sheetId, group.length) === group
-      )
+    ? parcels.filter((parcel) => parcel.properties.sheetId.startsWith(group))
     : parcels
 }
 

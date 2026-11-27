@@ -1,7 +1,6 @@
 import fs from 'node:fs'
 import {
   gridReference,
-  groupOfSheet,
   parcelReference,
   pointOnSurface
 } from '../../../src/factories/land/grid-reference.js'
@@ -122,30 +121,4 @@ describe('parcelReference', () => {
     })
     expect(new Set(references).size).toBe(geometries.length)
   })
-})
-
-describe('groupOfSheet', () => {
-  test.each([
-    ['SS7607', 2, 'SS'],
-    ['SS7607', 4, 'SS70'],
-    ['SS7607', 6, 'SS7607'],
-    ['NY9487', 4, 'NY98'],
-    ['TQ0099', 4, 'TQ09']
-  ])(
-    'should place sheet %s in the size %d square %s',
-    (sheetId, size, expected) => {
-      expect(groupOfSheet(sheetId, size)).toBe(expected)
-    }
-  )
-
-  test.each([3, 5, 8, 0])('should return null for group size %d', (size) => {
-    expect(groupOfSheet('SS7607', size)).toBeNull()
-  })
-
-  test.each(['TE001', 'ss7607', 'SS76070', 'QWERTY', undefined])(
-    'should return null for a sheetId that is not a 1 km grid reference (%s)',
-    (sheetId) => {
-      expect(groupOfSheet(sheetId, 4)).toBeNull()
-    }
-  )
 })

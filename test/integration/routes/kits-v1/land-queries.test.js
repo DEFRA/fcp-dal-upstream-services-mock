@@ -403,23 +403,24 @@ describe('Land routes', () => {
       }
 
       test.each([
-        ['100 km', 'SS', [7386091]],
-        ['10 km', 'SS70', [7386091]],
-        ['1 km', 'SS7607', [7386091]],
-        ['10 km', 'NY98', [7386092]]
+        ['SS', [7386091]],
+        ['SS7', [7386091]],
+        ['SS76', [7386091]],
+        ['SS760', [7386091]],
+        ['SS7607', [7386091]],
+        ['NY94', [7386092]]
       ])(
-        'should return only the parcels whose sheet lies in a %s square (%s)',
-        async (_size, group, expectedIds) => {
+        'should return only the parcels whose sheetId starts with %s',
+        async (group, expectedIds) => {
           expect(await parcelIdsForGroup(group)).toEqual(expectedIds)
         }
       )
 
       test.each([
-        ['a grid square with no parcels', 'TQ38'],
-        ['a different 10 km square that shares the sheetId prefix', 'SS76'],
-        ['an odd-length reference', 'SS7'],
-        ['a finer reference than a sheet', 'SS760071'],
-        ['lower-case letters', 'ss70'],
+        ['a prefix no sheetId starts with', 'TQ38'],
+        ['the 10 km grid square containing the sheet', 'SS70'],
+        ['a longer reference than a sheetId', 'SS760071'],
+        ['lower-case letters', 'ss76'],
         ['an invalid reference', 'not-a-group']
       ])(
         'should return no parcels for %s (%s)',
@@ -435,7 +436,7 @@ describe('Land routes', () => {
       test('should use the first value when group is repeated', async () => {
         const { result } = await server.inject({
           method: 'GET',
-          url: '/lms/organisation/111111111/geometries?bbox=0,0,0,0&group=NY98&group=SS70' // sfd-id-check: allow - organisation ID
+          url: '/lms/organisation/111111111/geometries?bbox=0,0,0,0&group=NY94&group=SS76' // sfd-id-check: allow - organisation ID
         })
         expect(result.features.map(({ id }) => id)).toEqual([7386092])
       })
@@ -443,7 +444,7 @@ describe('Land routes', () => {
       test('should still require a bounding box', async () => {
         const { statusCode } = await server.inject({
           method: 'GET',
-          url: '/lms/organisation/111111111/geometries?group=SS70' // sfd-id-check: allow - organisation ID
+          url: '/lms/organisation/111111111/geometries?group=SS76' // sfd-id-check: allow - organisation ID
         })
         expect(statusCode).toBe(400)
       })
@@ -473,12 +474,12 @@ describe('Land routes', () => {
 
     test.each([
       ['SS', [{ x: 276943.6521, y: 107664.604 }]],
-      ['SS70', [{ x: 276943.6521, y: 107664.604 }]],
+      ['SS76', [{ x: 276943.6521, y: 107664.604 }]],
       ['SS7607', [{ x: 276943.6521, y: 107664.604 }]],
-      ['NY98', [{ x: 394642.2243, y: 587938.2279 }]],
-      ['TQ38', []]
+      ['NY94', [{ x: 394642.2243, y: 587938.2279 }]],
+      ['SS70', []]
     ])(
-      'should return only the centroids of parcels whose sheet lies in %s',
+      'should return only the centroids of parcels whose sheetId starts with %s',
       async (group, expected) => {
         const { result, statusCode } = await server.inject({
           method: 'GET',
