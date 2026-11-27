@@ -174,8 +174,14 @@ paths:
           in: query
           required: true
           description: |
-            Bounding box as comma-separated string: `left,bottom,right,top` (minLon,minLat,maxLon,maxLat).
-            Pass `0,0,0,0` to retrieve all geometries
+            Bounding box as comma-separated string: `left,bottom,right,top`, i.e.
+            `minX,minY,maxX,maxY` in British National Grid (EPSG:27700) metres, the same as the
+            geometries. Returns the parcels whose centroid is in the box. Pass `0,0,0,0` to
+            retrieve all geometries.
+
+            The mock uses the point `/centroids` returns as the centroid. The left and bottom
+            edges are in the box but the right and top aren't, so each parcel is in exactly one
+            of a set of tiles that share edges.
           schema:
             type: string
             minLength: 1

@@ -49,7 +49,7 @@ const validateBbox = (request) => {
     throw Boom.notFound()
   }
 
-  return bbox
+  return coordinates.map((coordinate) => Number.parseFloat(coordinate))
 }
 
 // group is a sheetId prefix (e.g. SS, SS76 or SS7607): only parcels whose sheetId starts with
@@ -140,13 +140,15 @@ export const land = [
     handler: async (request, h) => {
       const organisationId = extractOrganisationId(request)
 
-      // bbox is required and validated by the upstream API, but the mock doesn't
-      // spatially filter on it, or on historicDate: every parcel geometry in the
-      // org (and group) is returned regardless.
-      validateBbox(request)
+      // bbox (left,bottom,right,top in EPSG:27700 metres) returns the parcels whose centroid
+      // is in it, and 0,0,0,0 returns every parcel. historicDate is ignored.
+      const bbox = validateBbox(request)
 
       const group = extractGroup(request)
-      const geometries = retrieveParcelGeometries(organisationId, { group })
+      const geometries = retrieveParcelGeometries(organisationId, {
+        group,
+        bbox
+      })
       return h.response(geometries)
     }
   },

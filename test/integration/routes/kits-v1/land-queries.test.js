@@ -391,6 +391,79 @@ describe('Land routes', () => {
       expect(statusCode).toBe(200)
     })
 
+    describe('filtered by bounding box', () => {
+      // Org 111111111's parcels (EPSG:27700):
+      //   7386091 (SS7607): extent 276904.2544,107612.2316,276990.727,107722.9364,
+      //                     centroid 276943.6521158268,107664.60404151164
+      //   7386092 (NY9487): extent 394484.5423,587603.2187,394836.9174,588310.873,
+      //                     centroid 394642.22426337743,587938.2279206838
+      const CENTROID_X = '276943.6521158268'
+      const parcelIdsForBbox = async (bbox, query = '') => {
+        const { result, statusCode } = await server.inject({
+          method: 'GET',
+          url: `/lms/organisation/111111111/geometries?bbox=${bbox}${query}` // sfd-id-check: allow - organisation ID
+        })
+        expect(statusCode).toBe(200)
+        return result.features.map(({ id }) => id)
+      }
+
+      test.each([
+        ['every parcel for 0,0,0,0', '0,0,0,0', [7386091, 7386092]],
+        [
+          'every parcel for the whole grid',
+          '0,0,700000,1300000',
+          [7386091, 7386092]
+        ],
+        ['a parcel inside the box', '276000,107000,277000,108000', [7386091]],
+        [
+          'a parcel whose centroid is in the box',
+          '276940,107660,277000,108000',
+          [7386091]
+        ],
+        [
+          'a box around the centroid, inside a parcel',
+          '276940,107660,276950,107670',
+          [7386091]
+        ],
+        [
+          'the 10 km square containing a parcel',
+          '390000,580000,400000,590000',
+          [7386092]
+        ],
+        [
+          'a centroid on the left edge',
+          `${CENTROID_X},107000,277000,108000`,
+          [7386091]
+        ],
+        [
+          'no parcels for a centroid on the right edge',
+          `276000,107000,${CENTROID_X},108000`,
+          []
+        ],
+        [
+          'no parcels for a box overlapping a parcel but not its centroid',
+          '276950,107700,277000,108000',
+          []
+        ],
+        [
+          'no parcels for a box next to a parcel',
+          '277000,107000,278000,108000',
+          []
+        ],
+        ['no parcels for a box with no land', '500000,100000,600000,200000', []]
+      ])('should return %s', async (_description, bbox, expectedIds) => {
+        expect(await parcelIdsForBbox(bbox)).toEqual(expectedIds)
+      })
+
+      test('should apply the group as well as the bounding box', async () => {
+        const bbox = '0,0,700000,1300000'
+        expect(await parcelIdsForBbox(bbox, '&group=NY')).toEqual([7386092])
+        expect(
+          await parcelIdsForBbox('276000,107000,277000,108000', '&group=NY')
+        ).toEqual([])
+      })
+    })
+
     describe('filtered by group', () => {
       // Org 111111111's parcels have sheetIds SS7607 (7386091) and NY9487 (7386092)
       const parcelIdsForGroup = async (group) => {

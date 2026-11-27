@@ -142,9 +142,26 @@ export const retrieveParcelCentroids = (orgId, { group } = {}) =>
     return { x: roundTo4dp(x), y: roundTo4dp(y) }
   })
 
-export const retrieveParcelGeometries = (orgId, { group } = {}) => {
+// True if a bbox ([minX, minY, maxX, maxY]) is all zeros, which upstream treats as "everywhere"
+const isEverywhere = (bbox) => bbox.every((value) => value === 0)
+
+// True if the parcel's centroid (the same point /centroids returns, always inside the parcel)
+// is in the bbox. The bottom and left edges are in the bbox but the top and right aren't, so
+// each parcel is in exactly one of a set of tiles that share edges, even a parcel that
+// crosses a tile edge.
+const centroidInBbox = (geometry, [minX, minY, maxX, maxY]) => {
+  const [x, y] = pointOnSurface(geometry)
+  return x >= minX && x < maxX && y >= minY && y < maxY
+}
+
+export const retrieveParcelGeometries = (orgId, { group, bbox } = {}) => {
+  const parcels = retrieveParcelsInGroup(orgId, group)
+  const inBbox =
+    !bbox || isEverywhere(bbox)
+      ? parcels
+      : parcels.filter((parcel) => centroidInBbox(parcel.geometry, bbox))
   return {
-    features: retrieveParcelsInGroup(orgId, group).map((parcel) => ({
+    features: inBbox.map((parcel) => ({
       id: parcel.id,
       type: 'Feature',
       geometry: parcel.geometry,
