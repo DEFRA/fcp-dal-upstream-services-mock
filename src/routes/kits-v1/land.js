@@ -63,8 +63,8 @@ const extractGroup = (request) => [request.query.group].flat()[0]
 // query-param conversion with a plain 404, including groupSize=+1 (which decodes to " 1").
 const DEFAULT_GROUP_SIZE = 3
 const INTEGER_PATTERN = /^[+-]?\d+$/
-const JAVA_INT_MAX = 2147483647
-const JAVA_INT_MIN = -2147483648
+const JAVA_INT_MAX = 2147483647 // sfd-id-check: allow - Java int limit, not a CRN
+const JAVA_INT_MIN = -2147483648 // sfd-id-check: allow - Java int limit, not a CRN
 
 const extractGroupSize = (request) => {
   const value = [request.query.groupSize].flat()[0]

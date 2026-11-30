@@ -404,7 +404,7 @@ describe('Land routes', () => {
     })
 
     describe('filtered by bounding box', () => {
-      // Org 111111111's parcels (EPSG:27700):
+      // Org 111111111's parcels (EPSG:27700): (sfd-id-check: allow - organisation ID)
       //   7386091 (SS7607): extent 276904.2544,107612.2316,276990.727,107722.9364,
       //                     centroid 276943.6521,107664.604
       //   7386092 (NY9487): extent 394484.5423,587603.2187,394836.9174,588310.873,
@@ -477,7 +477,7 @@ describe('Land routes', () => {
     })
 
     describe('filtered by group', () => {
-      // Org 111111111's parcels have sheetIds SS7607 (7386091) and NY9487 (7386092)
+      // Org 111111111's parcels have sheetIds SS7607 (7386091) and NY9487 (7386092) (sfd-id-check: allow - organisation ID)
       const parcelIdsForGroup = async (group) => {
         const { result, statusCode } = await server.inject({
           method: 'GET',
@@ -546,7 +546,7 @@ describe('Land routes', () => {
   })
 
   describe('for group centroids', () => {
-    // Org 111111111's parcels have sheetIds SS7607 and NY9487
+    // Org 111111111's parcels have sheetIds SS7607 and NY9487 (sfd-id-check: allow - organisation ID)
     const groupsUrl = (
       query = '',
       organisationId = '111111111' // sfd-id-check: allow - organisation ID
@@ -642,7 +642,7 @@ describe('Land routes', () => {
       ['abc'],
       ['1.5'],
       ['1e2'],
-      ['2147483648'],
+      ['2147483648'], // sfd-id-check: allow - Java int overflow, not a CRN
       ['+1'],
       ['+2'],
       ['%201'],
@@ -700,7 +700,7 @@ describe('Land routes', () => {
   })
 
   describe('for parcel centroids', () => {
-    // Org 111111111's parcels have sheetIds SS7607 and NY9487
+    // Org 111111111's parcels have sheetIds SS7607 and NY9487 (sfd-id-check: allow - organisation ID)
     const centroidsUrl = (query = '') =>
       `/lms/organisation/111111111/centroids${query}` // sfd-id-check: allow - organisation ID
 
