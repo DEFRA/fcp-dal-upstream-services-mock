@@ -18,3 +18,6 @@ test/contract/logs/*
 *.srl
 .env*
 !.env.example
+
+# python bytecode from running the contract hook tests
+__pycache__/

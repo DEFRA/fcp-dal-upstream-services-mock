@@ -240,11 +240,13 @@ export const findDuplicatePerson = ({
 
 export const updatePerson = (personId, updatesToPerson) => {
   const person = retrievePerson(personId)
-  const updatedPerson = applyUpdates(
-    personUpdateSchema,
-    person,
-    updatesToPerson
-  )
+  const updatedPerson = applyUpdates(personUpdateSchema, person, {
+    ...updatesToPerson,
+    // upstream clears doNotContact to false when it is null, as when it is missing
+    doNotContact: updatesToPerson.doNotContact ?? false,
+    // upstream keeps the address when it is missing or null
+    address: updatesToPerson.address ?? person.address
+  })
 
   // A changed email address invalidates the PartyDigitalContact record - it must be
   // re-verified via POST /external-auth/email-validation/validate-email before it is trusted again.

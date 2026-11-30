@@ -1,3 +1,4 @@
+import os
 import time
 
 import schemathesis
@@ -23,14 +24,65 @@ def is_future_date_of_birth(body):
   return dob >= now_ms
 
 
+def is_missing_a_name(body):
+  return isinstance(body, dict) and any(
+    body.get(name) in (None, "") for name in ("firstName", "lastName")
+  )
+
+
+def known_person_exists(case):
+  """Whether upstream has the person the request is for, when the run says so, otherwise None."""
+  person_id = str((case.path_parameters or {}).get("personId"))
+  for name, exists in (("CONTRACT_WRITE_PERSON_ID", True), ("CONTRACT_MISSING_PERSON_ID", False)):
+    if os.environ.get(name) and person_id == os.environ[name]:
+      return exists
+  return None
+
+
+def expected_update_status(body, person_exists):
+  """The status upstream gives an update request, checking in the order it does."""
+  if not isinstance(body, dict):
+    return 400
+  if not person_exists:
+    return 404
+  if is_missing_a_name(body) or is_future_date_of_birth(body):
+    return 422
+  return 204
+
+
 @schemathesis.check
 def person_update_data_acceptance(ctx, response, case):
-  """Account for the dateOfBirth constraint not expressible in OpenAPI."""
+  """Check the exact status for a person whose existence the run knows, otherwise account for
+  the dateOfBirth constraint not expressible in OpenAPI, and the request examples that
+  schemathesis sends as positive cases although upstream rejects them."""
   if case.method.upper() != "PUT" or case.operation.path != "/person/{personId}":
     return True
 
   if case.meta is None or not case.meta.generation.mode.is_positive:
     return True
+
+  # against upstream, the run says whether the person exists, so the exact status is known
+  person_exists = known_person_exists(case)
+  if person_exists is not None:
+    expected = expected_update_status(case.body, person_exists)
+    if response.status_code == expected:
+      return None
+
+    raise AssertionError(f"Expected a {expected}, got a {response.status_code}")
+
+  # upstream can't map a body that isn't an object, even for an unknown person
+  if not isinstance(case.body, dict):
+    if response.status_code == 400:
+      return None
+
+    raise AssertionError("A body that isn't an object should have been rejected with a 400")
+
+  # upstream looks up the person before checking the names
+  if is_missing_a_name(case.body):
+    if response.status_code in (404, 422):
+      return None
+
+    raise AssertionError("A body without both names should have been rejected with a 422")
 
   if is_future_date_of_birth(case.body):
     if response.status_code == 422:

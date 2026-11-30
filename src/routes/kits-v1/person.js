@@ -91,7 +91,8 @@ const validateUpdatePersonPayload = await createPayloadValidator(
   (schema) =>
     schema.paths['/person/{personId}'].put.requestBody.content[
       'application/json'
-    ].schema
+    ].schema,
+  { allErrors: true }
 )
 
 const validateLockPersonPayload = await createPayloadValidator(
@@ -150,6 +151,114 @@ const unableToProcessJson = (h) =>
   h.response({ code: 400, message: 'Unable to process JSON' }).code(400)
 
 const checkPersonId = (request) => checkPathId(request, 'personId')
+
+const isJsonContentType = (request) =>
+  /^application\/json\b/i.test(request.headers['content-type'] ?? '')
+
+const updatePersonStringFields = [
+  'title',
+  'otherTitle',
+  'firstName',
+  'middleName',
+  'lastName',
+  'landline',
+  'mobile',
+  'email'
+]
+
+// upstream ignores unknown address fields, whatever their type
+const updatePersonAddressFields = Object.keys(
+  validateUpdatePersonPayload.schema.properties.address.oneOf[0].properties
+)
+
+const isPlainObject = (value) =>
+  value !== null && typeof value === 'object' && !Array.isArray(value)
+
+// upstream can only map a string field from a scalar, and dateOfBirth from a whole number
+const isMappableScalar = (value) =>
+  value === null || !(typeof value === 'object')
+const isMappableDate = (value) =>
+  value == null ||
+  Number.isInteger(value) ||
+  (typeof value === 'string' && /^-?\d*$/.test(value))
+
+// returns the body, null for an empty or null body, or undefined when upstream can't map it
+const parseUpdatePersonBody = (payload) => {
+  const text = payload?.toString() ?? ''
+  if (!text.trim()) {
+    return null
+  }
+  let body
+  try {
+    body = JSON.parse(text)
+  } catch {
+    return undefined
+  }
+  if (body === null) {
+    return null
+  }
+  const mappable =
+    isPlainObject(body) &&
+    updatePersonStringFields.every((field) => isMappableScalar(body[field])) &&
+    isMappableDate(body.dateOfBirth) &&
+    (body.address == null ||
+      (isPlainObject(body.address) &&
+        updatePersonAddressFields.every((field) =>
+          isMappableScalar(body.address[field])
+        )))
+  return mappable ? body : undefined
+}
+
+// upstream rejects these fields with an empty 400 when they are too long, after the 422 rules
+const lengthLimitedPath = /^\/(address\/[^/]+|landline|mobile)$/
+const postalCodePath = '/address/postalCode'
+const POSTCODE_MAX_LENGTH = 8
+
+// the status upstream gives a body that maps, or 204 when it is valid
+const updatePersonPayloadStatus = (body) => {
+  const errors = validateUpdatePersonPayload(body)
+    ? []
+    : validateUpdatePersonPayload.errors
+  const isTooLong = ({ instancePath, keyword }) =>
+    keyword === 'maxLength' && lengthLimitedPath.test(instancePath)
+  const tooLongPaths = new Set(
+    errors.filter(isTooLong).map(({ instancePath }) => instancePath)
+  )
+  // the oneOf and null type errors that only come from a field being too long, on that field
+  // and on the address object around it. other errors on the field, like a pattern, still fail
+  const isFromTooLong = ({ instancePath, keyword }) =>
+    instancePath !== '' &&
+    (keyword === 'oneOf' || keyword === 'type') &&
+    [...tooLongPaths].some(
+      (path) => path === instancePath || path.startsWith(`${instancePath}/`)
+    )
+  const failedPaths = new Set(
+    errors
+      .filter((error) => !isTooLong(error) && !isFromTooLong(error))
+      .map(({ instancePath }) => instancePath)
+  )
+  const futureDateOfBirth =
+    body.dateOfBirth != null && Number(body.dateOfBirth) > Date.now()
+  if (failedPaths.size > 0 || futureDateOfBirth) {
+    logger.info(
+      `validateUpdatePersonPayload failed: ${JSON.stringify(validateUpdatePersonPayload.errors)}`
+    )
+    return 422
+  }
+  if (tooLongPaths.size === 0) {
+    return 204
+  }
+  // a postcode that only fits without its spaces gets past the length check, and fails later
+  const compactPostcode = `${body.address?.postalCode ?? ''}`.replaceAll(
+    ' ',
+    ''
+  )
+  const onlyPostcodeTooLong =
+    tooLongPaths.size === 1 &&
+    tooLongPaths.has(postalCodePath) &&
+    compactPostcode.length <= POSTCODE_MAX_LENGTH
+  return onlyPostcodeTooLong ? 500 : 400
+}
 
 // a repeated query parameter takes its first value, as upstream does
 const firstQueryValue = (request, name) => [request.query[name]].flat()[0]
@@ -407,28 +516,37 @@ export const person = [
   {
     method: 'PUT',
     path: '/person/{personId}',
+    options: { payload: { parse: false } },
     handler: async (request, h) => {
       const personId = checkPersonId(request)
-      const body = request.payload
-
-      if (body === '' || body === null) {
-        throw Boom.badRequest('empty request body not allowed', request)
+      // upstream checks these in this order
+      if (!isJsonContentType(request)) {
+        return h
+          .response({ code: 415, message: 'HTTP 415 Unsupported Media Type' })
+          .code(415)
       }
 
-      if (typeof body !== 'object' || Array.isArray(body)) {
-        throw Boom.badRequest('missing or invalid request body', request)
+      const body = parseUpdatePersonBody(request.payload)
+      if (body === undefined) {
+        return unableToProcessJson(h)
       }
 
-      if (!validateUpdatePersonPayload(request.payload)) {
-        logger.info(
-          `validateUpdatePersonPayload failed: ${JSON.stringify(validateUpdatePersonPayload.errors)}`
-        )
+      retrievePerson(personId)
+
+      if (body === null) {
+        return h.response('source cannot be null').type('text/plain').code(400)
+      }
+
+      const status = updatePersonPayloadStatus(body)
+      if (status === 422) {
         throw Boom.badData('validation error while processing input', request)
       }
-
-      if (body.dateOfBirth != null && body.dateOfBirth > Date.now()) {
-        logger.info(`dateOfBirth is in the future: ${body.dateOfBirth}`)
-        throw Boom.badData('validation error while processing input', request)
+      if (status === 400) {
+        // upstream sends an empty body
+        return h.response().type('application/octet-stream').code(400)
+      }
+      if (status === 500) {
+        throw Boom.internal('postcode is too long', request)
       }
 
       updatePerson(personId, body)
