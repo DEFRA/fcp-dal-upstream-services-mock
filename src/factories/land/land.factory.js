@@ -122,9 +122,15 @@ export const retrieveCovers = (orgId, sheetId, parcelId, includeGeometries) => {
   }
 }
 
-// The org's parcels, filtered by group if one is given. Like upstream, a group matches the
-// parcels whose sheetId starts with it: SS7607 is in SS, SS7, SS76, SS760 and SS7607. So a
-// 4-character group such as SS76 is a strip 1 km wide and 100 km tall, not a 10 km square.
+/**
+ * Gets the org's parcels, filtered by group if one is given. Like upstream, a group matches
+ * the parcels whose sheetId starts with it: SS7607 is in SS, SS7, SS76, SS760 and SS7607. So
+ * a 4-character group such as SS76 is a strip 1 km wide and 100 km tall, not a 10 km square.
+ * @param {number|string} orgId - Organisation ID
+ * @param {string} [group] - sheetId prefix to filter by; all the org's parcels if omitted
+ * @returns {Array<object>} The matching parcels, with their geometry and properties
+ * (sheetId, parcelId, area, pendingDigitisation). Empty for an unknown org
+ */
 const retrieveParcelsInGroup = (orgId, group) => {
   const { parcelsDetailsGeo } = retrieveOrgLand(orgId)
   const parcels = parcelsDetailsGeo.map(({ parcel }) => parcel)
@@ -138,18 +144,35 @@ const retrieveParcelsInGroup = (orgId, group) => {
 
 const roundTo8dp = (value) => Math.round(value * 100_000_000) / 100_000_000
 
-// A point inside each parcel (already rounded to 4 dp), so it's always in the parcel's own
-// sheet. A parcel with no geometry has no centroid, so it's left out.
+/**
+ * Gets a centroid for each of the org's parcels, for
+ * GET /lms/organisation/{organisationId}/centroids. Each is a point inside the parcel (rounded to 4 dp), so it's always in the parcel's own
+ * sheet. A parcel with no geometry has no centroid, so it's left out.
+ * @param {number|string} orgId - Organisation ID
+ * @param {object} [options]
+ * @param {string} [options.group] - sheetId prefix to filter by (see retrieveParcelsInGroup)
+ * @returns {Array<{x: number, y: number}>} One point per parcel, in BNG (EPSG:27700) metres
+ */
 export const retrieveParcelCentroids = (orgId, { group } = {}) =>
   retrieveParcelsInGroup(orgId, group)
     .map((parcel) => pointOnSurface(parcel.geometry))
     .filter((point) => point !== null)
     .map(([x, y]) => ({ x, y }))
 
-// One feature per group of the org's parcels, where a parcel's group is the first groupSize
-// characters of its sheetId (so groupSize 2 gives SS, 4 gives SS76, 6 gives SS7607). Each
-// feature's point is the average of its parcels' centroids (the points /centroids returns).
-// Groups are sorted by groupId. Parcels with no geometry have no centroid, so aren't counted.
+/**
+ * Groups the org's parcels and gives a point for each group, for
+ * GET /lms/organisation/{organisationId}/centroids/groups. A parcel's group is the first
+ * groupSize characters of its sheetId (so groupSize 2 gives SS, 4 gives SS76, 6 gives
+ * SS7607). Each group's point is the average of its parcels' centroids (the points
+ * /centroids returns). Parcels with no geometry have no centroid, so aren't counted.
+ * @param {number|string} orgId - Organisation ID
+ * @param {object} options
+ * @param {number} options.groupSize - Number of sheetId characters in a group (1 or more;
+ * the route handles smaller values itself)
+ * @returns {{features: Array<object>}} One GeoJSON Point feature per group, sorted by
+ * groupId, with the point (rounded to 8 dp) in BNG (EPSG:27700) metres and the parcel count
+ * in properties.featureCount (a string)
+ */
 export const retrieveGroupCentroids = (orgId, { groupSize }) => {
   const groups = new Map()
   for (const parcel of retrieveParcelsInGroup(orgId)) {
@@ -180,14 +203,24 @@ export const retrieveGroupCentroids = (orgId, { groupSize }) => {
   }
 }
 
-// True if a bbox ([minX, minY, maxX, maxY]) is all zeros, which upstream treats as "everywhere"
+/**
+ * Checks whether a bbox is all zeros, which upstream treats as "everywhere".
+ * @param {number[]} bbox - Box as [minX, minY, maxX, maxY], in BNG (EPSG:27700) metres
+ * @returns {boolean} True if every value is 0
+ */
 const isEverywhere = (bbox) => bbox.every((value) => value === 0)
 
-// True if the parcel's centroid (the same point /centroids returns, always inside the parcel)
-// is in the bbox. The bottom and left edges are in the bbox but the top and right aren't, so
-// each parcel is in exactly one of a set of tiles that share edges, even a parcel that
-// crosses a tile edge.
-// A parcel with no geometry has no centroid, so it's in no bbox.
+/**
+ * Checks whether a parcel's centroid (the same point /centroids returns, always inside the
+ * parcel) is in a bbox. The bottom and left edges are in the bbox but the top and right
+ * aren't, so each parcel is in exactly one of a set of tiles that share edges, even a parcel
+ * that crosses a tile edge.
+ * @param {{type: string, coordinates: Array}} [geometry] - The parcel's GeoJSON Polygon or
+ * MultiPolygon
+ * @param {number[]} bbox - Box as [minX, minY, maxX, maxY], in BNG (EPSG:27700) metres
+ * @returns {boolean} True if the centroid is in the bbox. Always false for a parcel with no
+ * geometry, since it has no centroid
+ */
 const centroidInBbox = (geometry, [minX, minY, maxX, maxY]) => {
   const point = pointOnSurface(geometry)
   if (point === null) {
@@ -197,6 +230,18 @@ const centroidInBbox = (geometry, [minX, minY, maxX, maxY]) => {
   return x >= minX && x < maxX && y >= minY && y < maxY
 }
 
+/**
+ * Gets the org's parcels as GeoJSON features, for
+ * GET /lms/organisation/{organisationId}/geometries.
+ * @param {number|string} orgId - Organisation ID
+ * @param {object} [options]
+ * @param {string} [options.group] - sheetId prefix to filter by (see retrieveParcelsInGroup)
+ * @param {number[]} [options.bbox] - Only parcels whose centroid is in this box, as
+ * [minX, minY, maxX, maxY] in BNG (EPSG:27700) metres (see centroidInBbox). Omitted or all
+ * zeros means every parcel
+ * @returns {{features: Array<object>}} One GeoJSON feature per parcel, with sheetId and
+ * parcelId in its properties and area and pendingDigitisation as strings
+ */
 export const retrieveParcelGeometries = (orgId, { group, bbox } = {}) => {
   const parcels = retrieveParcelsInGroup(orgId, group)
   const inBbox =

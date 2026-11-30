@@ -310,8 +310,9 @@ paths:
           in: query
           required: false
           description: |
-            Length of the group reference: 2 gives 100 km squares (`SS`), 6 gives 1 km sheets
-            (`SS7607`), and 4 gives strips 1 km wide and 100 km tall (`SS76`). Default 3.
+            Length of the group reference: 1 gives 500 km squares (`S`), 2 gives 100 km
+            squares (`SS`), 6 gives 1 km sheets (`SS7607`), and 4 gives strips 1 km wide and
+            100 km tall (`SS76`). Default 3.
             Below 1, upstream returns `{"type":"FeatureCollection","features":[null]}`. A blank
             value (including `groupSize=+`, as `+` decodes to a space) gives the default, and
             any other value that isn't a whole number, including `+1`, returns 404.

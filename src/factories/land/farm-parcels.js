@@ -46,14 +46,29 @@ const MAX_EDGE_SEGMENTS = 33
 // more parcels than fit around the anchors fails instead of looping forever
 const MAX_FARM_ATTEMPTS = 1000
 
-// Small, fast, seedable PRNG (mulberry32)
+/**
+ * Creates a small, fast, seedable pseudo-random number generator (mulberry32).
+ * Used instead of faker so the parcels don't depend on faker's shared, global seed
+ * state or change when faker is upgraded.
+ * @param {number} seed - Starting seed; the same seed always gives the same sequence
+ * @returns {() => number} A function returning the next number in [0, 1) on each call,
+ * like Math.random
+ */
 const createRandom = (seed) => () => {
-  seed = (seed + 0x6d2b79f5) | 0
+  // `| 0` wraps to 32 bits, which mulberry32 relies on; Math.trunc doesn't wrap
+  seed = (seed + 0x6d2b79f5) | 0 // NOSONAR
   let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
   t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296 // sfd-id-check: allow - 2^32, not a CRN
 }
 
+/**
+ * Checks whether two axis-aligned bounding boxes overlap. Boxes that only touch along an
+ * edge or at a corner don't count as overlapping.
+ * @param {number[]} a - Box as [minX, minY, maxX, maxY], in BNG metres
+ * @param {number[]} b - Box as [minX, minY, maxX, maxY], in BNG metres
+ * @returns {boolean} True if the boxes share any area
+ */
 const overlaps = (a, b) =>
   a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
 

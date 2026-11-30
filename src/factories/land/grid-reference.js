@@ -43,6 +43,12 @@ export const gridReference = (easting, northing, digits) => {
     : `${letters}${within(easting)}${within(northing)}`
 }
 
+/**
+ * Finds the centroid (centre of mass) of a ring, using the shoelace formula. Works for
+ * either winding direction. It may lie outside the ring if the ring isn't convex.
+ * @param {number[][]} ring - Ring of [easting, northing] points, which needn't be closed
+ * @returns {number[]} The centroid as [easting, northing], or [NaN, NaN] for a zero-area ring
+ */
 const ringCentroid = (ring) => {
   let cx = 0
   let cy = 0
@@ -56,6 +62,11 @@ const ringCentroid = (ring) => {
   return [cx / (3 * area), cy / (3 * area)]
 }
 
+/**
+ * Works out the area enclosed by a ring, using the shoelace formula.
+ * @param {number[][]} ring - Ring of [easting, northing] points, which needn't be closed
+ * @returns {number} The area in square metres, always positive whatever the winding direction
+ */
 const ringArea = (ring) => {
   let sum = 0
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
@@ -64,6 +75,14 @@ const ringArea = (ring) => {
   return Math.abs(sum / 2)
 }
 
+/**
+ * Checks whether a point is inside a ring, by casting a ray to the right and counting how
+ * many edges it crosses (an odd count means inside). A point exactly on an edge may give
+ * either answer.
+ * @param {number[]} point - The point as [easting, northing]
+ * @param {number[][]} ring - Ring of [easting, northing] points, which needn't be closed
+ * @returns {boolean} True if the point is inside the ring
+ */
 const pointInRing = ([x, y], ring) => {
   let inside = false
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
@@ -80,9 +99,14 @@ const pointInPolygon = (point, [exterior, ...holes]) =>
   pointInRing(point, exterior) &&
   !holes.some((hole) => pointInRing(point, hole))
 
-// The centroid when it's inside the polygon, otherwise the middle of the widest inside span
-// of a horizontal line through the centroid (for L-shapes, holes, etc.)
-// A zero-area (degenerate) ring has no centroid or inside, so it falls back to its first vertex.
+/**
+ * Finds a point inside a polygon. This is the exterior ring's centroid when that's inside
+ * the polygon (and not in a hole). Otherwise, for L-shapes, holes and so on, it's the middle
+ * of the widest inside span of a horizontal line through the centroid.
+ * @param {number[][][]} rings - Polygon rings: the exterior first, then any holes
+ * @returns {number[]} The point as [easting, northing]. A zero-area exterior has no centroid
+ * or inside, so this falls back to the exterior's first vertex
+ */
 const polygonPointOnSurface = (rings) => {
   const fallback = rings[0][0]
   if (ringArea(rings[0]) === 0) {
@@ -138,8 +162,9 @@ export const pointOnSurface = (geometry) => {
       geometry.type === 'MultiPolygon'
         ? geometry.coordinates
         : [geometry.coordinates]
-    const largest = polygons.reduce((a, b) =>
-      ringArea(b[0]) > ringArea(a[0]) ? b : a
+    const largest = polygons.reduce(
+      (a, b) => (ringArea(b[0]) > ringArea(a[0]) ? b : a),
+      polygons[0]
     )
     pointCache.set(geometry, polygonPointOnSurface(largest).map(roundTo4dp))
   }
