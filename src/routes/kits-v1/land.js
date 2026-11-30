@@ -32,7 +32,8 @@ const extractOrganisationId = (request, { parseAsLong = true } = {}) => {
 }
 
 const validateBbox = (request) => {
-  const { bbox } = request.query
+  // A repeated parameter uses the first value
+  const bbox = [request.query.bbox].flat()[0]
 
   if (!bbox) {
     throw Boom.badRequest('bbox query parameter must be specified')
@@ -42,7 +43,9 @@ const validateBbox = (request) => {
   const coordinates = bbox.split(',')
   if (
     coordinates.length !== 4 ||
-    coordinates.some((coordinate) => Number.isNaN(Number.parseFloat(coordinate)))
+    coordinates.some((coordinate) =>
+      Number.isNaN(Number.parseFloat(coordinate))
+    )
   ) {
     logger.warn('bbox must contain 4 comma separated numbers')
     throw Boom.notFound()
@@ -69,7 +72,11 @@ const extractGroupSize = (request) => {
     return DEFAULT_GROUP_SIZE
   }
   const groupSize = Number(value)
-  if (!INTEGER_PATTERN.test(value) || groupSize > JAVA_INT_MAX || groupSize < JAVA_INT_MIN) {
+  if (
+    !INTEGER_PATTERN.test(value) ||
+    groupSize > JAVA_INT_MAX ||
+    groupSize < JAVA_INT_MIN
+  ) {
     logger.warn(`groupSize is not an integer (${value})`)
     throw Boom.notFound()
   }
@@ -80,7 +87,8 @@ const extractGroupSize = (request) => {
 const NO_GROUPS_RESPONSE = { type: 'FeatureCollection', features: [null] }
 
 const extractIncludeGeometries = (request) => {
-  const { includeGeometries } = request.query
+  // A repeated parameter uses the first value
+  const includeGeometries = [request.query.includeGeometries].flat()[0]
   return includeGeometries?.toLowerCase() === 'true'
 }
 
@@ -137,7 +145,12 @@ export const land = [
       validateHistoricDate(request)
       const includeGeometries = extractIncludeGeometries(request)
 
-      const covers = retrieveCovers(organisationId, sheetId, parcelId, includeGeometries)
+      const covers = retrieveCovers(
+        organisationId,
+        sheetId,
+        parcelId,
+        includeGeometries
+      )
       return h.response(covers)
     }
   },

@@ -126,10 +126,13 @@ const roundTo4dp = (value) => Math.round(value * 10_000) / 10_000
  * Finds a point guaranteed to lie inside a Polygon or MultiPolygon (inside its largest
  * polygon, for a MultiPolygon). It's rounded to 4 decimal places (0.1 mm), as /centroids
  * returns it, so the sheetId, parcelId, /centroids and the bbox filter all use the same point.
- * @param {{type: string, coordinates: Array}} geometry - GeoJSON Polygon or MultiPolygon
- * @returns {number[]} The point as [easting, northing]
+ * @param {{type: string, coordinates: Array}} [geometry] - GeoJSON Polygon or MultiPolygon
+ * @returns {number[]|null} The point as [easting, northing], or null if there's no geometry
  */
 export const pointOnSurface = (geometry) => {
+  if (!geometry) {
+    return null
+  }
   if (!pointCache.has(geometry)) {
     const polygons =
       geometry.type === 'MultiPolygon'

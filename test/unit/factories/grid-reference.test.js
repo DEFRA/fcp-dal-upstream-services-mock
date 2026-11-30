@@ -85,6 +85,13 @@ describe('pointOnSurface', () => {
     expect(pointOnSurface(geometry)).toEqual([1050, 1050])
   })
 
+  test.each([undefined, null])(
+    'should return null for a %s geometry',
+    (geometry) => {
+      expect(pointOnSurface(geometry)).toBeNull()
+    }
+  )
+
   test('should fall back to the first vertex for a zero-area polygon', () => {
     const sliver = [
       [100, 100],

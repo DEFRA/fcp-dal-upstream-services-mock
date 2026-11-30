@@ -39,7 +39,7 @@ const JITTER = 0.18 // grid corner jitter, as a fraction of the cell size
 const EMPTY_CELL_PROBABILITY = 0.15
 const DOUBLE_FIELD_PROBABILITY = 0.2
 // Points per field edge. With 4-6 edges this gives a median of ~85 vertices per field, in
-// line with real parcels, so each parcel adds ~2.2KB to a geometries response.
+// line with real parcels, so each parcel adds ~2.1KB to a geometries response.
 const MIN_EDGE_SEGMENTS = 8
 const MAX_EDGE_SEGMENTS = 33
 // Farms placed in a row that may overlap an existing farm before giving up, so asking for

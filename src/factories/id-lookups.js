@@ -255,7 +255,7 @@ const validGeometries = JSON.parse(
 )
 // Number of parcels for the large-geometries org (9300000). Each parcel adds
 // roughly 2.1KB to the /lms/organisation/{organisationId}/geometries response,
-// so this gives a payload of ~49MB for testing large responses.
+// so this gives a payload of ~47MB for testing large responses.
 const LARGE_GEOMETRIES_PARCEL_COUNT = 23000
 
 // Distinct, non-overlapping field-shaped parcels grouped into farms across rural England,

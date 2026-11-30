@@ -138,23 +138,27 @@ const retrieveParcelsInGroup = (orgId, group) => {
 
 const roundTo8dp = (value) => Math.round(value * 100_000_000) / 100_000_000
 
+// A point inside each parcel (already rounded to 4 dp), so it's always in the parcel's own
+// sheet. A parcel with no geometry has no centroid, so it's left out.
 export const retrieveParcelCentroids = (orgId, { group } = {}) =>
-  retrieveParcelsInGroup(orgId, group).map((parcel) => {
-    // A point inside the parcel (already rounded to 4 dp), so it's always in the parcel's
-    // own sheet
-    const [x, y] = pointOnSurface(parcel.geometry)
-    return { x, y }
-  })
+  retrieveParcelsInGroup(orgId, group)
+    .map((parcel) => pointOnSurface(parcel.geometry))
+    .filter((point) => point !== null)
+    .map(([x, y]) => ({ x, y }))
 
 // One feature per group of the org's parcels, where a parcel's group is the first groupSize
 // characters of its sheetId (so groupSize 2 gives SS, 4 gives SS76, 6 gives SS7607). Each
 // feature's point is the average of its parcels' centroids (the points /centroids returns).
-// Groups are sorted by groupId.
+// Groups are sorted by groupId. Parcels with no geometry have no centroid, so aren't counted.
 export const retrieveGroupCentroids = (orgId, { groupSize }) => {
   const groups = new Map()
   for (const parcel of retrieveParcelsInGroup(orgId)) {
+    const point = pointOnSurface(parcel.geometry)
+    if (point === null) {
+      continue
+    }
+    const [x, y] = point
     const groupId = (parcel.properties.sheetId ?? '').slice(0, groupSize)
-    const [x, y] = pointOnSurface(parcel.geometry)
     const group = groups.get(groupId) ?? { x: 0, y: 0, count: 0 }
     group.x += x
     group.y += y
@@ -183,8 +187,13 @@ const isEverywhere = (bbox) => bbox.every((value) => value === 0)
 // is in the bbox. The bottom and left edges are in the bbox but the top and right aren't, so
 // each parcel is in exactly one of a set of tiles that share edges, even a parcel that
 // crosses a tile edge.
+// A parcel with no geometry has no centroid, so it's in no bbox.
 const centroidInBbox = (geometry, [minX, minY, maxX, maxY]) => {
-  const [x, y] = pointOnSurface(geometry)
+  const point = pointOnSurface(geometry)
+  if (point === null) {
+    return false
+  }
+  const [x, y] = point
   return x >= minX && x < maxX && y >= minY && y < maxY
 }
 

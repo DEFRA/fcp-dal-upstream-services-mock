@@ -231,6 +231,18 @@ describe('Land routes', () => {
       expect(statusCode).toBe(500)
     })
 
+    test('should use the first value when includeGeometries is repeated', async () => {
+      const { result, statusCode } = await server.inject({
+        method: 'GET',
+        url: '/lms/organisation/111111111/parcel/sheet-id/SS7607/parcel-id/9466/historic/01-Mar-25/land-covers?includeGeometries=true&includeGeometries=false' // sfd-id-check: allow - organisation ID
+      })
+      expect(statusCode).toBe(200)
+      expect(result.features.length).toBeGreaterThan(0)
+      expect(result.features.every(({ geometry }) => geometry !== null)).toBe(
+        true
+      )
+    })
+
     test('should treat includeGeometries=null as false', async () => {
       const { result, statusCode } = await server.inject({
         method: 'GET',
@@ -512,6 +524,15 @@ describe('Land routes', () => {
           url: '/lms/organisation/111111111/geometries?bbox=0,0,0,0&group=NY94&group=SS76' // sfd-id-check: allow - organisation ID
         })
         expect(result.features.map(({ id }) => id)).toEqual([7386092])
+      })
+
+      test('should use the first value when bbox is repeated', async () => {
+        const { result, statusCode } = await server.inject({
+          method: 'GET',
+          url: '/lms/organisation/111111111/geometries?bbox=276000,107000,277000,108000&bbox=0,0,0,0' // sfd-id-check: allow - organisation ID
+        })
+        expect(statusCode).toBe(200)
+        expect(result.features.map(({ id }) => id)).toEqual([7386091])
       })
 
       test('should still require a bounding box', async () => {
