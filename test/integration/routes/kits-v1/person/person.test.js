@@ -1171,6 +1171,259 @@ describe('Person routes', () => {
         expect(getResponse.result._data.dateOfBirth).toBe(expected)
       }
     )
+
+    // expected responses are what upstream (KITS upgrade) returned for the same kinds of request
+    describe('matching upstream', () => {
+      const personId = '11111111'
+      const unknownPersonId = '99999999'
+      const json = { 'content-type': 'application/json' }
+
+      const put = (payload, { id = personId, headers = json } = {}) =>
+        server.inject({
+          method: 'PUT',
+          url: `/person/${id}`,
+          headers,
+          payload
+        })
+
+      const current = async () =>
+        (await server.inject(`/person/${personId}/summary`)).result._data
+
+      const withChanges = async (changes) => {
+        const body = await current()
+        return JSON.stringify({ ...body, ...changes })
+      }
+
+      const withAddressChanges = async (changes) => {
+        const body = await current()
+        return JSON.stringify({
+          ...body,
+          address: { ...body.address, ...changes }
+        })
+      }
+
+      it.each([
+        ['missing', undefined],
+        ['null', null]
+      ])('should keep the address when it is %s', async (_, address) => {
+        // arrange
+        const before = await current()
+
+        // act
+        const { statusCode } = await put(JSON.stringify({ ...before, address }))
+
+        // assert
+        expect(statusCode).toBe(204)
+        expect((await current()).address).toEqual(before.address)
+      })
+
+      it('should replace the whole address when one is given', async () => {
+        // arrange
+        const before = await current()
+
+        // act
+        const { statusCode } = await put(
+          JSON.stringify({ ...before, address: { postalCode: 'TE1 2ST' } })
+        )
+
+        // assert
+        expect(statusCode).toBe(204)
+        const { address } = await current()
+        expect(address.postalCode).toBe('TE1 2ST')
+        expect(address.address1).toBeNull()
+        expect(address.city).toBeNull()
+      })
+
+      it('should clear the other fields when only the names are given', async () => {
+        // arrange
+        const { firstName, lastName, address } = await current()
+
+        // act
+        const { statusCode } = await put(
+          JSON.stringify({ firstName, lastName })
+        )
+
+        // assert
+        expect(statusCode).toBe(204)
+        expect(await current()).toMatchObject({
+          title: null,
+          otherTitle: null,
+          middleName: null,
+          dateOfBirth: null,
+          landline: null,
+          mobile: null,
+          email: null,
+          doNotContact: false,
+          address
+        })
+      })
+
+      it('should ignore unknown fields', async () => {
+        // arrange
+        const body = await withChanges({ unknownField: 'x' })
+
+        // act
+        const { statusCode } = await put(body)
+
+        // assert
+        expect(statusCode).toBe(204)
+        expect(await current()).not.toHaveProperty('unknownField')
+      })
+
+      it.each([
+        ['missing', {}],
+        ['text/plain', { 'content-type': 'text/plain' }]
+      ])(
+        'should return a 415 when the content-type is %s, even for an unknown person',
+        async (_, headers) => {
+          // arrange
+          const body = await withChanges({})
+
+          // act
+          const { statusCode, result } = await put(body, {
+            id: unknownPersonId,
+            headers
+          })
+
+          // assert
+          expect(statusCode).toBe(415)
+          expect(result).toEqual({
+            code: 415,
+            message: 'HTTP 415 Unsupported Media Type'
+          })
+        }
+      )
+
+      it.each([
+        ['broken JSON', '{"firstName":'],
+        ['an array', '[]'],
+        ['a string', '"x"'],
+        ['a non-numeric dateOfBirth', '{"dateOfBirth":"abc"}'],
+        ['a decimal dateOfBirth', '{"dateOfBirth":1.5}'],
+        ['a boolean dateOfBirth', '{"dateOfBirth":true}'],
+        ['an object firstName', '{"firstName":{"a":1}}'],
+        ['an array address', '{"address":[]}'],
+        ['a string address', '{"address":"x"}']
+      ])(
+        'should return a 400 for %s, even for an unknown person',
+        async (_, body) => {
+          // arrange / act
+          const { statusCode, result } = await put(body, {
+            id: unknownPersonId
+          })
+
+          // assert
+          expect(statusCode).toBe(400)
+          expect(result).toEqual({
+            code: 400,
+            message: 'Unable to process JSON'
+          })
+        }
+      )
+
+      it.each([
+        ['an empty body', ''],
+        ['no names', '{}']
+      ])(
+        'should return a 404 for an unknown person with %s',
+        async (_, body) => {
+          // arrange / act
+          const { statusCode } = await put(body, { id: unknownPersonId })
+
+          // assert
+          expect(statusCode).toBe(404)
+        }
+      )
+
+      it.each([
+        ['empty', ''],
+        ['null', 'null']
+      ])('should return a text 400 when the body is %s', async (_, body) => {
+        // arrange / act
+        const { statusCode, headers, payload } = await put(body)
+
+        // assert
+        expect(statusCode).toBe(400)
+        expect(headers['content-type']).toMatch(/^text\/plain/)
+        expect(payload).toBe('source cannot be null')
+      })
+
+      it.each([
+        ['address1 is over 240 characters', { address1: 'A'.repeat(241) }],
+        ['city is over 60 characters', { city: 'C'.repeat(61) }],
+        ['uprn is over 12 characters', { uprn: '1'.repeat(13) }],
+        [
+          'dependentLocality is over 240 characters',
+          { dependentLocality: 'A'.repeat(241) }
+        ],
+        [
+          'the postcode is over 8 characters without its spaces',
+          { postalCode: 'TE12STXXX' }
+        ],
+        [
+          'the city and postcode are too long',
+          { city: 'C'.repeat(61), postalCode: 'TE1 2STXX' }
+        ]
+      ])('should return an empty 400 when %s', async (_, changes) => {
+        // arrange
+        const body = await withAddressChanges(changes)
+
+        // act
+        const { statusCode, headers, payload } = await put(body)
+
+        // assert
+        expect(statusCode).toBe(400)
+        expect(headers['content-type']).toMatch(/^application\/octet-stream/)
+        expect(payload).toBe('')
+      })
+
+      it('should return an empty 400 when the landline is over 50 characters', async () => {
+        // arrange
+        const body = await withChanges({ landline: '0'.repeat(51) })
+
+        // act
+        const { statusCode, payload } = await put(body)
+
+        // assert
+        expect(statusCode).toBe(400)
+        expect(payload).toBe('')
+      })
+
+      it('should return a 500 when the postcode only fits without its spaces', async () => {
+        // arrange
+        const body = await withAddressChanges({ postalCode: 'AAAA AAAA' })
+
+        // act
+        const { statusCode } = await put(body)
+
+        // assert
+        expect(statusCode).toBe(500)
+      })
+
+      it.each([
+        ['firstName is missing', { firstName: undefined }],
+        ['the landline has under 5 digits', { landline: '0123' }],
+        ['otherTitle is over 100 characters', { otherTitle: 'A'.repeat(101) }],
+        ['dateOfBirth is in the future', { dateOfBirth: Date.now() + 86400000 }]
+      ])(
+        'should return a 422, not a 400, when %s and the city is too long',
+        async (_, changes) => {
+          // arrange
+          const before = await current()
+          const body = JSON.stringify({
+            ...before,
+            ...changes,
+            address: { ...before.address, city: 'C'.repeat(61) }
+          })
+
+          // act
+          const { statusCode } = await put(body)
+
+          // assert
+          expect(statusCode).toBe(422)
+        }
+      )
+    })
   })
 
   describe('Create a new person', () => {

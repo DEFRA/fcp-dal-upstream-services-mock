@@ -15,9 +15,17 @@ export async function loadSchema(schema) {
 export const ajv = new Ajv({ strict: false })
 addFormats(ajv)
 
-export async function createPayloadValidator(schemaPath, path) {
+// reports every error, for handlers whose response depends on which rules failed
+const ajvAllErrors = new Ajv({ strict: false, allErrors: true })
+addFormats(ajvAllErrors)
+
+export async function createPayloadValidator(
+  schemaPath,
+  path,
+  { allErrors = false } = {}
+) {
   const schema = path(await loadSchema(schemaPath))
-  const validate = ajv.compile(schema)
+  const validate = (allErrors ? ajvAllErrors : ajv).compile(schema)
 
   return validate
 }

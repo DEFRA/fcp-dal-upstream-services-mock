@@ -682,6 +682,42 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/PersonalUpdateRequest'
+            examples:
+              everyField:
+                summary: 'Every field set (204)'
+                value:
+                  title: 'Mr'
+                  otherTitle: 'Contract'
+                  firstName: 'Contract'
+                  middleName: 'Middle'
+                  lastName: 'Test'
+                  dateOfBirth: 315532800000
+                  landline: '01632960123'
+                  mobile: '07700900123'
+                  email: 'contract.test@example.com'
+                  doNotContact: false
+                  address:
+                    address1: '1 Contract Test'
+                    address2: 'Second Line'
+                    buildingName: 'Contract House'
+                    street: 'Test Street'
+                    city: 'TESTVILLE'
+                    county: 'Testshire'
+                    postalCode: 'TE1 2ST'
+                    country: 'United Kingdom'
+              missingFirstName:
+                summary: 'No firstName (422)'
+                value:
+                  lastName: 'Test'
+              futureDateOfBirth:
+                summary: 'A dateOfBirth in the future, 2100-01-01 (422)'
+                value:
+                  firstName: 'Contract'
+                  lastName: 'Test'
+                  dateOfBirth: 4102444800000
+              notAnObject:
+                summary: 'JSON that is not an object (400)'
+                value: []
       responses:
         '204':
           description: 'Successfully updated person details.'
@@ -689,10 +725,14 @@ paths:
           description: Getting an internal user's details is forbidden, or a WAF rule has been triggered.
           $ref: '#/components/responses/Forbidden'
         '404':
-          description: 'Person not found'
+          description: >
+            Person not found. Checked after the content-type and the JSON, but before everything
+            else in the body.
           $ref: '#/components/responses/NotFound'
         '422':
-          description: 'Required fields are missing'
+          description: >
+            `firstName` or `lastName` is missing or empty, a name or title is too long, an email,
+            landline or mobile doesn't match its pattern, or `dateOfBirth` is in the future.
           content:
             application/json:
               schema:
@@ -705,10 +745,47 @@ paths:
                     type: string
                     example: 'HTTP 422'
         '400':
-          description: 'Invalid JSON, or valid JSON that does not match the body schema'
-          $ref: '#/components/responses/BadRequest'
+          description: >
+            Not JSON, or a field of the wrong type, such as a `dateOfBirth` that isn't a whole
+            number ("Unable to process JSON"); an empty or `null` body for a person that exists
+            (text/plain "source cannot be null"); or an address field, landline or mobile over its
+            maximum length (an empty body).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 400
+                  message:
+                    type: string
+                    example: 'Unable to process JSON'
+            text/plain:
+              schema:
+                type: string
+                example: source cannot be null
+            application/octet-stream:
+              schema:
+                type: string
+                maxLength: 0
+        '415':
+          description: 'The content-type is missing or is not application/json.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 415
+                  message:
+                    type: string
+                    example: 'HTTP 415 Unsupported Media Type'
         '500':
-          description: 'Internal server error (e.g. the upstream fails to process the request).'
+          description: >
+            A postcode over 8 characters that is 8 or fewer without its spaces (one that is still
+            over 8 without them is a 400).
           content:
             application/json:
               schema:
@@ -719,7 +796,7 @@ paths:
                     example: 500
                   message:
                     type: string
-                    example: 'There was an error processing your request.'
+                    example: 'There was an error processing your request. It has been logged (ID 795db859e77f3e29).'
 
 components:
   responses:
@@ -1065,6 +1142,11 @@ components:
           type: [string, 'null']
     PersonalUpdateRequest:
       type: 'object'
+      description: >
+        Replaces the person's details: a field that is missing or null is cleared, apart from
+        `address`, which is kept when missing or null. An `address` object replaces the whole
+        address. Upstream ignores unknown fields, and fields it doesn't update (e.g. `id`, `locked`).
+      additionalProperties: true
       properties:
         title:
           oneOf:
@@ -1122,12 +1204,14 @@ components:
         landline:
           oneOf:
             - type: string
+              maxLength: 50
               pattern: '^((\+| *)([0-9] *){5,})?$'
             - type: 'null'
           description: 'Landline phone number'
         mobile:
           oneOf:
             - type: string
+              maxLength: 50
               pattern: '^((\+| *)([0-9] *){5,})?$'
             - type: 'null'
           description: 'Mobile phone number'
@@ -1137,9 +1221,15 @@ components:
               pattern: '^([A-Za-z0-9+_-]+(\.[A-Za-z0-9+_-]+)*@([A-Za-z]([A-Za-z0-9-]*[A-Za-z0-9])?\.)+[A-Za-z]{2,})?$'
             - type: 'null'
           description: 'Email address'
+        doNotContact:
+          oneOf:
+            - type: boolean
+            - type: 'null'
+          description: 'False when missing or null'
         address:
           oneOf:
             - type: object
+              additionalProperties: true
               properties:
                 address1:
                   oneOf: [{ type: string, maxLength: 240 }, { type: 'null' }]
@@ -1171,6 +1261,10 @@ components:
                   oneOf: [{ type: string, maxLength: 100 }, { type: 'null' }]
                 uprn:
                   oneOf: [{ type: string, maxLength: 12 }, { type: 'null' }]
+                dependentLocality:
+                  oneOf: [{ type: string, maxLength: 240 }, { type: 'null' }]
+                doubleDependentLocality:
+                  oneOf: [{ type: string, maxLength: 240 }, { type: 'null' }]
             - type: 'null'
       required:
         - firstName

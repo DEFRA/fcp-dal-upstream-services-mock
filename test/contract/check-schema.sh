@@ -42,7 +42,11 @@ usage() {
   echo
   echo "NOTE: the person schema's operations that write upstream (update, lock and unlock) are only"
   echo "      checked when a person is explicitly defined in an environment variable:"
-  echo "  CONTRACT_WRITE_PERSON_ID - personId to update, lock and unlock"
+  echo "  CONTRACT_WRITE_PERSON_ID - personId to update, lock and unlock; the update request"
+  echo "                             examples overwrite their details"
+  echo "      The update request examples are always sent to a person that doesn't exist, to check"
+  echo "      the 404; the run stops if that person exists:"
+  echo "  CONTRACT_MISSING_PERSON_ID - a personId that doesn't exist (default 99999999)"
   echo
   echo "NOTE: additionally the following environment variables must be set:"
   echo "  CDP_API_KEY - CDP Platform developer API key "
@@ -92,6 +96,8 @@ usage() {
 : "${CONTRACT_ORG_SEARCH_SBIS:=850000001,850000002,850000003}"
 : "${CONTRACT_ORG_SEARCH_POSTCODE:=TE1 2ST}"
 : "${CONTRACT_PERSON_IDS:=9500001,9500002,9500003}"
+# a personId that doesn't exist upstream, checked before it is used
+: "${CONTRACT_MISSING_PERSON_ID:=99999999}"
 : "${CONTRACT_PERSON_SEARCH_CRNS:=9500001000,9500002000,9500003000}"
 : "${CONTRACT_PERSON_SEARCH_PERSONAL_ID:=910000001}" # sfd-id-check: allow - personal identifier
 : "${CONTRACT_PERSON_SEARCH_SURNAME:=Searchington}"
@@ -321,18 +327,27 @@ del(.paths["/person/{personId}/deactivate"], .paths["/person/create"]) |
     # These write upstream, so they only get the examples phase, as for the organisation schema
     write_operations='^(updatePersonDetails|lockPerson|unlockPerson)$'
     # NOTE: the write operations are only checked when CONTRACT_WRITE_PERSON_ID is set. The run will
-    # lock and unlock that person, and overwrite their details, so use a person that is safe to modify
-    # (use RP Gateway to verify the state of that person before the run, then manually restore that
-    # state).
+    # lock and unlock that person, and overwrite their details with the update request examples, so
+    # use a person that is safe to modify (use RP Gateway to verify the state of that person before
+    # the run, then manually restore that state).
+    # The update request examples are also sent to CONTRACT_MISSING_PERSON_ID, whether or not
+    # CONTRACT_WRITE_PERSON_ID is set, to check the 404 (and the 400 that comes before it). That
+    # changes nothing, and the run stops if that person turns out to exist.
+    require_numeric CONTRACT_MISSING_PERSON_ID
+    missing_person_operation='updatePersonDetails'
+    # newer schemathesis versions complete or drop request examples that don't match the request
+    # schema, so the update's request schema is relaxed here, letting the examples that upstream
+    # rejects be sent as they are. Their responses are still checked against the schema, and the
+    # update only ever gets the examples phase.
+    mutations="${mutations}"' |
+.paths["/person/{personId}"].put.requestBody.content["application/json"].schema = {}'
+    missing_person_mutations='.paths["/person/{personId}"].put.parameters[0].schema.examples = [env(CONTRACT_MISSING_PERSON_ID)]'
     if [ -n "${CONTRACT_WRITE_PERSON_ID}" ]; then
       require_numeric CONTRACT_WRITE_PERSON_ID
-      update_person='.paths["/person/{personId}"].put'
-      update_person_body='{ "firstName": "Contract", "lastName": "Test" }'
       mutations="${mutations}"' |
 .paths["/person/{personId}/lock"].post.parameters[0].schema.examples = [env(CONTRACT_WRITE_PERSON_ID)] |
 .paths["/person/{personId}/unlock"].post.parameters[0].schema.examples = [env(CONTRACT_WRITE_PERSON_ID)] |
-'"${update_person}"'.parameters[0].schema.examples = [env(CONTRACT_WRITE_PERSON_ID)] |
-'"${update_person}"'.requestBody.content["application/json"].example = '"${update_person_body}"
+.paths["/person/{personId}"].put.parameters[0].schema.examples = [env(CONTRACT_WRITE_PERSON_ID)]'
     else
       skip_write_operations=true
     fi
@@ -399,6 +414,10 @@ esac
 # mutate target schema - NOTE: the use of `tee` is intentional!!
 yq eval -o=json -- "${mutations}" ${rootDir}/src/routes/${schema}-schema.oas.yml \
   | tee ./tmp/schema.json > /dev/null
+if [ -n "${missing_person_mutations}" ]; then
+  yq eval -o=json -- "${missing_person_mutations}" ./tmp/schema.json \
+    | tee ./tmp/missing-person-schema.json > /dev/null
+fi
 
 # run schemathesis tests
 if [ "${gateway}" = "kits-internal" ]; then # KITS internal gateway
@@ -408,7 +427,9 @@ if [ "${gateway}" = "kits-internal" ]; then # KITS internal gateway
     exit 1
   fi
   # NOTE: endpoint-specific check exclusions are configured in schemathesis.toml
+  kits_internal_url="${KITS_INTERNAL_URL:-https://ephemeral-protected.api.dev.cdp-int.defra.cloud/fcp-dal-upstream-services-mock/proxy/internal/extapi}"
   # usage: run_kits_internal REPORT_NAME [SCHEMATHESIS_RUN_OPTION...]
+  # set SCHEMA_FILE to test a schema other than /tmp/schema.json
   run_kits_internal() {
     local report_name="$1"
     # drop REPORT_NAME, leaving only the schemathesis options in "$@"
@@ -420,18 +441,36 @@ if [ "${gateway}" = "kits-internal" ]; then # KITS internal gateway
       -e SCHEMATHESIS_HOOKS=hooks \
       schemathesis/schemathesis:stable \
         --config-file /tmp/schemathesis.toml \
-        run /tmp/schema.json \
+        run "${SCHEMA_FILE:-/tmp/schema.json}" \
           --header "email: ${TEST_USER_EMAIL:-testuser01@defra.gov.uk}" \
           --header "x-api-key: ${CDP_API_KEY}" \
           --exclude-checks=unsupported_method,not_a_server_error \
           --report-vcr-path "/tmp/${report_name}" \
-          --url "${KITS_INTERNAL_URL:-https://ephemeral-protected.api.dev.cdp-int.defra.cloud/fcp-dal-upstream-services-mock/proxy/internal/extapi}" \
+          --url "${kits_internal_url}" \
           "$@"
   }
+
+  if [ -n "${missing_person_operation}" ]; then
+    # the person must not exist, or the examples would overwrite their details
+    missing_person_status=$( curl --silent --output /dev/null --write-out '%{http_code}' \
+      --header "email: ${TEST_USER_EMAIL:-testuser01@defra.gov.uk}" \
+      --header "x-api-key: ${CDP_API_KEY}" \
+      "${kits_internal_url}/person/${CONTRACT_MISSING_PERSON_ID}/summary" )
+    if [ "${missing_person_status}" != "404" ]; then
+      echo "ERROR: GET /person/${CONTRACT_MISSING_PERSON_ID}/summary returned ${missing_person_status}, not 404;" 1>&2
+      echo "       set CONTRACT_MISSING_PERSON_ID to a personId that doesn't exist" 1>&2
+      exit 1
+    fi
+  fi
 
   if [ -n "${write_operations}" ]; then
     # two passes, so the operations that write upstream only get the examples phase
     result=0
+    if [ -n "${missing_person_operation}" ]; then
+      echo "Checking ${missing_person_operation} for a person that doesn't exist (examples phase only)..."
+      SCHEMA_FILE=/tmp/missing-person-schema.json run_kits_internal missing-person-vcr.yaml \
+        --include-operation-id "${missing_person_operation}" --phases examples || result=1
+    fi
     if [ "${skip_write_operations}" = true ]; then
       echo "SKIPPED: the operations that write upstream, as the CONTRACT_WRITE_* environment" 1>&2
       echo "         variables are not set (see $0 help)" 1>&2
