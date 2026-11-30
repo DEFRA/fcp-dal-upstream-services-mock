@@ -691,7 +691,7 @@ paths:
                   firstName: 'Contract'
                   middleName: 'Middle'
                   lastName: 'Test'
-                  dateOfBirth: 315532800000
+                  dateOfBirth: 315532800000 # 1980-01-01
                   landline: '01632960123'
                   mobile: '07700900123'
                   email: 'contract.test@example.com'
