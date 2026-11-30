@@ -166,6 +166,11 @@ const updatePersonStringFields = [
   'email'
 ]
 
+// upstream ignores unknown address fields, whatever their type
+const updatePersonAddressFields = Object.keys(
+  validateUpdatePersonPayload.schema.properties.address.oneOf[0].properties
+)
+
 const isPlainObject = (value) =>
   value !== null && typeof value === 'object' && !Array.isArray(value)
 
@@ -198,7 +203,9 @@ const parseUpdatePersonBody = (payload) => {
     isMappableDate(body.dateOfBirth) &&
     (body.address == null ||
       (isPlainObject(body.address) &&
-        Object.values(body.address).every(isMappableScalar)))
+        updatePersonAddressFields.every((field) =>
+          isMappableScalar(body.address[field])
+        )))
   return mappable ? body : undefined
 }
 

@@ -1260,17 +1260,35 @@ describe('Person routes', () => {
         })
       })
 
-      it('should ignore unknown fields', async () => {
-        // arrange
-        const body = await withChanges({ unknownField: 'x' })
+      it.each([['x'], [{ a: 1 }], [[1]]])(
+        'should ignore unknown fields set to %j',
+        async (value) => {
+          // arrange
+          const body = await withChanges({ unknownField: value })
 
-        // act
-        const { statusCode } = await put(body)
+          // act
+          const { statusCode } = await put(body)
 
-        // assert
-        expect(statusCode).toBe(204)
-        expect(await current()).not.toHaveProperty('unknownField')
-      })
+          // assert
+          expect(statusCode).toBe(204)
+          expect(await current()).not.toHaveProperty('unknownField')
+        }
+      )
+
+      it.each([['x'], [{ a: 1 }], [[1]]])(
+        'should ignore unknown address fields set to %j',
+        async (value) => {
+          // arrange
+          const body = await withAddressChanges({ unknownField: value })
+
+          // act
+          const { statusCode } = await put(body)
+
+          // assert
+          expect(statusCode).toBe(204)
+          expect((await current()).address).not.toHaveProperty('unknownField')
+        }
+      )
 
       it.each([
         ['missing', {}],
@@ -1304,6 +1322,7 @@ describe('Person routes', () => {
         ['a decimal dateOfBirth', '{"dateOfBirth":1.5}'],
         ['a boolean dateOfBirth', '{"dateOfBirth":true}'],
         ['an object firstName', '{"firstName":{"a":1}}'],
+        ['an object address field', '{"address":{"city":{}}}'],
         ['an array address', '{"address":[]}'],
         ['a string address', '{"address":"x"}']
       ])(
@@ -1325,7 +1344,9 @@ describe('Person routes', () => {
 
       it.each([
         ['an empty body', ''],
-        ['no names', '{}']
+        ['no names', '{}'],
+        ['an unknown object field', '{"unknownField":{"a":1}}'],
+        ['an unknown array address field', '{"address":{"unknownField":[]}}']
       ])(
         'should return a 404 for an unknown person with %s',
         async (_, body) => {
