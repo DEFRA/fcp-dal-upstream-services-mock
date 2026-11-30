@@ -1,11 +1,11 @@
 import fs from 'node:fs'
-import { generateFarmParcelGeometries } from './land/farm-parcels.js'
-import { areaHectares, parcelReference } from './land/grid-reference.js'
 import { fakeId, faker, safeSeed } from './common.js'
 import {
   fcpBusinessLookupPerformance,
   fcpPersonLookupPerformance
 } from './fcp-test-data/performance.js'
+import { generateFarmParcelGeometries } from './land/farm-parcels.js'
+import { areaHectares, parcelReference } from './land/grid-reference.js'
 import { sfdBusinessLookup, sfdPersonLookup } from './sfd-test-data/index.js'
 
 // CRN ranges (all CRNs are 10 digits and at least 9000000000):
@@ -334,7 +334,7 @@ export const orgIdLookup = {
           properties: {
             area: '10270.39',
             pendingDigitisation: false,
-            // Matches where validGeometries[0] is (see land/grid-reference.js)
+            // Matches where validGeometries[0] is (see land/grid-reference.js) which is synthetic data.
             sheetId: 'SS7607',
             parcelId: '9466'
           },

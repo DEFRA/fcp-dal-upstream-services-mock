@@ -5,9 +5,48 @@
 //              2 northing digits, e.g. 9466 for (276944, 107665)
 // Both are taken from a point guaranteed to lie inside the parcel (its point-on-surface).
 
-const GRID_WIDTH = 700_000
-const GRID_HEIGHT = 1_300_000
-const SQUARE = 100_000
+/**
+ * Width of the whole grid in metres (7 of the 100 km squares). Points outside it have no
+ * grid reference.
+ */
+const GRID_WIDTH_M = 700_000
+/**
+ * Height of the whole grid in metres (13 of the 100 km squares). Points outside it have no
+ * grid reference.
+ */
+const GRID_HEIGHT_M = 1_300_000
+
+/**
+ * Side of a 100 km grid square in metres: the square a reference's two letters name
+ * (e.g. SS).
+ */
+const SQUARE_M = 100_000
+
+/**
+ * The 25 grid letters, in order: A is the top-left square of a 5×5 grid and Z the
+ * bottom-right. The grid skips the letter I.
+ */
+const GRID_LETTERS = 'ABCDEFGHJKLMNOPQRSTUVWXYZ'
+
+/**
+ * Letters along each side of the 5×5 letter grid. Also the number of 100 km squares along
+ * each side of a 500 km square, since the second letter picks one of those.
+ */
+const LETTERS_PER_SIDE = 5
+
+/**
+ * The row of 100 km squares at the top of the letter grid, counted up from the grid's
+ * origin. The origin is the south-west corner of the 500 km square S, which is in the 4th
+ * row of 500 km squares from the top. So 4 × 5 = 20 rows of 100 km squares lie north of
+ * it, numbered 0-19, with 19 at the top.
+ */
+const TOP_ROW = 19
+
+/**
+ * Columns of 100 km squares between the letter grid's west edge and the grid's origin. S is
+ * in the 3rd column of 500 km squares, so 2 × 5 = 10 columns lie west of the origin.
+ */
+const ORIGIN_COLUMN = 10
 
 /**
  * Builds the grid reference of the square containing a point.
@@ -19,25 +58,35 @@ const SQUARE = 100_000
 export const gridReference = (easting, northing, digits) => {
   // Written so that NaN is outside the grid too
   if (
-    !(easting >= 0 && easting < GRID_WIDTH) ||
-    !(northing >= 0 && northing < GRID_HEIGHT)
+    !(easting >= 0 && easting < GRID_WIDTH_M) ||
+    !(northing >= 0 && northing < GRID_HEIGHT_M)
   ) {
     return null
   }
-  const e100 = Math.floor(easting / SQUARE)
-  const n100 = Math.floor(northing / SQUARE)
+  // Which 100 km square the point is in, counting from the grid's origin (south-west of the
+  // Isles of Scilly): e100 is the column (0-6, west to east) and n100 the row (0-12, south
+  // to north). For SS7607 (276944, 107665) they're 2 and 1.
+  const e100 = Math.floor(easting / SQUARE_M)
+  const n100 = Math.floor(northing / SQUARE_M)
 
-  // Standard OS letter scheme: a 500 km square letter then a 100 km square letter
-  let l1 = 19 - n100 - ((19 - n100) % 5) + Math.floor((e100 + 10) / 5)
-  let l2 = (((19 - n100) * 5) % 25) + (e100 % 5)
-  // The grid skips the letter I
-  if (l1 > 7) l1++
-  if (l2 > 7) l2++
-  const letters = String.fromCodePoint(l1 + 65, l2 + 65)
+  // Standard OS letter scheme: a 500 km square letter then a 100 km square letter, based on
+  // Chris Veness's OsGridRef.toString()
+  // (https://www.movable-type.co.uk/scripts/latlong-os-gridref.html, MIT licence).
+  // The same 100 km square, counted from the letter grid's top-left corner instead
+  const row = TOP_ROW - n100
+  const column = e100 + ORIGIN_COLUMN
+  // The first letter is the 500 km square containing it, and the second letter its position
+  // within that 500 km square
+  const l1 =
+    Math.floor(row / LETTERS_PER_SIDE) * LETTERS_PER_SIDE +
+    Math.floor(column / LETTERS_PER_SIDE)
+  const l2 =
+    (row % LETTERS_PER_SIDE) * LETTERS_PER_SIDE + (column % LETTERS_PER_SIDE)
+  const letters = GRID_LETTERS[l1] + GRID_LETTERS[l2]
 
-  const metres = SQUARE / 10 ** digits
+  const metres = SQUARE_M / 10 ** digits
   const within = (value) =>
-    String(Math.floor((value % SQUARE) / metres)).padStart(digits, '0')
+    String(Math.floor((value % SQUARE_M) / metres)).padStart(digits, '0')
   return digits === 0
     ? letters
     : `${letters}${within(easting)}${within(northing)}`
