@@ -3,6 +3,7 @@ import { createLogger } from '../../common/helpers/logging/logger.js'
 import {
   retrieveCovers,
   retrieveCoversSummary,
+  retrieveGroupCentroids,
   retrieveParcelCentroids,
   retrieveParcelDetails,
   retrieveParcelGeometries,
@@ -55,6 +56,34 @@ const validateBbox = (request) => {
 // group is a sheetId prefix (e.g. SS, SS76 or SS7607): only parcels whose sheetId starts with
 // it are returned. A repeated parameter uses the first value.
 const extractGroup = (request) => [request.query.group].flat()[0]
+
+// groupSize is a Java int defaulting to 3. A blank value (e.g. groupSize=+, as + decodes to a
+// space) also gives the default. Any other value that isn't a whole number fails upstream's
+// query-param conversion with a plain 404, including groupSize=+1 (which decodes to " 1").
+const DEFAULT_GROUP_SIZE = 3
+const INTEGER_PATTERN = /^[+-]?\d+$/
+const JAVA_INT_MAX = 2147483647
+const JAVA_INT_MIN = -2147483648
+
+const extractGroupSize = (request) => {
+  const value = [request.query.groupSize].flat()[0]
+  if (value === undefined || value.trim() === '') {
+    return DEFAULT_GROUP_SIZE
+  }
+  const groupSize = Number(value)
+  if (
+    !INTEGER_PATTERN.test(value) ||
+    groupSize > JAVA_INT_MAX ||
+    groupSize < JAVA_INT_MIN
+  ) {
+    logger.warn(`groupSize is not an integer (${value})`)
+    throw Boom.notFound()
+  }
+  return groupSize
+}
+
+// What upstream returns for a groupSize below 1, whatever the organisation
+const NO_GROUPS_RESPONSE = { type: 'FeatureCollection', features: [null] }
 
 const extractIncludeGeometries = (request) => {
   const { includeGeometries } = request.query
@@ -160,6 +189,21 @@ export const land = [
       const group = extractGroup(request)
       const centroids = retrieveParcelCentroids(organisationId, { group })
       return h.response(centroids)
+    }
+  },
+  {
+    method: 'GET',
+    path: '/lms/organisation/{organisationId}/centroids/groups',
+    handler: async (request, h) => {
+      const organisationId = extractOrganisationId(request)
+      const groupSize = extractGroupSize(request)
+      if (groupSize < 1) {
+        return h.response(NO_GROUPS_RESPONSE)
+      }
+      const groupCentroids = retrieveGroupCentroids(organisationId, {
+        groupSize
+      })
+      return h.response(groupCentroids)
     }
   }
 ]

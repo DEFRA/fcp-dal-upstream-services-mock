@@ -524,6 +524,160 @@ describe('Land routes', () => {
     })
   })
 
+  describe('for group centroids', () => {
+    // Org 111111111's parcels have sheetIds SS7607 and NY9487
+    const groupsUrl = (
+      query = '',
+      organisationId = '111111111' // sfd-id-check: allow - organisation ID
+    ) => `/lms/organisation/${organisationId}/centroids/groups${query}`
+
+    const getGroups = async (query, organisationId) => {
+      const { result, statusCode } = await server.inject({
+        method: 'GET',
+        url: groupsUrl(query, organisationId)
+      })
+      expect(statusCode).toBe(200)
+      return result
+    }
+
+    // Rounded to 8 decimal places
+    const ss7607 = [276943.65211583, 107664.60404151]
+    const ny9487 = [394642.22426338, 587938.22792068]
+    const groupFeature = (groupId, coordinates, featureCount) => ({
+      groupId,
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates },
+      properties: { featureCount }
+    })
+
+    test('should group parcels by the first 3 characters of their sheetId by default', async () => {
+      const result = await getGroups()
+      expect(result).toConformToSchema(
+        schema.paths['/lms/organisation/{organisationId}/centroids/groups'].get
+          .responses[200].content['application/json'].schema
+      )
+      expect(result).toEqual({
+        features: [
+          groupFeature('NY9', ny9487, '1'),
+          groupFeature('SS7', ss7607, '1')
+        ]
+      })
+    })
+
+    test.each([
+      ['1', ['N', 'S']],
+      ['2', ['NY', 'SS']],
+      ['4', ['NY94', 'SS76']],
+      ['6', ['NY9487', 'SS7607']],
+      ['7', ['NY9487', 'SS7607']],
+      ['%2B6', ['NY9487', 'SS7607']],
+      ['', ['NY9', 'SS7']],
+      ['+', ['NY9', 'SS7']],
+      ['%20%20', ['NY9', 'SS7']]
+    ])(
+      'should group by sheetId prefix for groupSize %s',
+      async (groupSize, ids) => {
+        const { features } = await getGroups(`?groupSize=${groupSize}`)
+        expect(features.map(({ groupId }) => groupId)).toEqual(ids)
+      }
+    )
+
+    test("should place each group at the average of its parcels' centroids", async () => {
+      // Org 3009309 has two parcels in SE and one in TF
+      const organisationId = '3009309' // sfd-id-check: allow - organisation ID
+      const { result: geometries } = await server.inject({
+        method: 'GET',
+        url: `/lms/organisation/${organisationId}/geometries?bbox=0,0,0,0`
+      })
+      const { result: centroids } = await server.inject({
+        method: 'GET',
+        url: `/lms/organisation/${organisationId}/centroids`
+      })
+      // /centroids is in the same order as /geometries
+      const inSE = centroids.filter((_, i) =>
+        geometries.features[i].properties.sheetId.startsWith('SE')
+      )
+      expect(inSE).toHaveLength(2)
+
+      const { features } = await getGroups('?groupSize=2', organisationId)
+      const se = features.find(({ groupId }) => groupId === 'SE')
+      expect(se.properties.featureCount).toBe('2')
+      const [x, y] = se.geometry.coordinates
+      expect(x).toBeCloseTo((inSE[0].x + inSE[1].x) / 2, 3)
+      expect(y).toBeCloseTo((inSE[0].y + inSE[1].y) / 2, 3)
+      expect(
+        features.reduce(
+          (total, { properties }) => total + Number(properties.featureCount),
+          0
+        )
+      ).toBe(centroids.length)
+    })
+
+    test('should return no features for an organisation with no land', async () => {
+      expect(await getGroups('', '123')).toEqual({ features: [] })
+    })
+
+    test.each([
+      ['abc'],
+      ['1.5'],
+      ['1e2'],
+      ['2147483648'],
+      ['+1'],
+      ['+2'],
+      ['%201'],
+      ['1+']
+    ])(
+      'should return 404 if groupSize is not a Java int (%s)',
+      async (groupSize) => {
+        const { result, statusCode } = await server.inject({
+          method: 'GET',
+          url: groupsUrl(`?groupSize=${groupSize}`)
+        })
+        expect(statusCode).toBe(404)
+        expect(result).toEqual({ code: 404, message: 'HTTP 404 Not Found' })
+      }
+    )
+
+    test.each([
+      ['0', '111111111'], // sfd-id-check: allow - organisation ID
+      ['-1', '111111111'], // sfd-id-check: allow - organisation ID
+      ['-2147483648', '111111111'], // sfd-id-check: allow - organisation ID
+      ['0', '123']
+    ])(
+      'should return a single null feature if groupSize is less than 1 (%s, org %s)',
+      async (groupSize, organisationId) => {
+        const result = await getGroups(
+          `?groupSize=${groupSize}`,
+          organisationId
+        )
+        expect(result).toConformToSchema(
+          schema.paths['/lms/organisation/{organisationId}/centroids/groups']
+            .get.responses[200].content['application/json'].schema
+        )
+        expect(result).toEqual({ type: 'FeatureCollection', features: [null] })
+      }
+    )
+
+    test.each([['nonexistent'], ['0.0'], ['-5'], ['99999999999999999999']])(
+      'should return 403 if organisationId is not 1-19 digits (%s)',
+      async (organisationId) => {
+        const { statusCode } = await server.inject({
+          method: 'GET',
+          url: groupsUrl('', organisationId)
+        })
+        expect(statusCode).toBe(403)
+      }
+    )
+
+    test('should return 404 if organisationId overflows a Java Long', async () => {
+      const { statusCode } = await server.inject({
+        method: 'GET',
+        url: groupsUrl('', '9223372036854775808')
+      })
+      expect(statusCode).toBe(404)
+    })
+  })
+
   describe('for parcel centroids', () => {
     // Org 111111111's parcels have sheetIds SS7607 and NY9487
     const centroidsUrl = (query = '') =>

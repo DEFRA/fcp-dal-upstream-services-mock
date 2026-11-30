@@ -134,6 +134,7 @@ const retrieveParcelsInGroup = (orgId, group) => {
 }
 
 const roundTo4dp = (value) => Math.round(value * 10_000) / 10_000
+const roundTo8dp = (value) => Math.round(value * 100_000_000) / 100_000_000
 
 export const retrieveParcelCentroids = (orgId, { group } = {}) =>
   retrieveParcelsInGroup(orgId, group).map((parcel) => {
@@ -141,6 +142,36 @@ export const retrieveParcelCentroids = (orgId, { group } = {}) =>
     const [x, y] = pointOnSurface(parcel.geometry)
     return { x: roundTo4dp(x), y: roundTo4dp(y) }
   })
+
+// One feature per group of the org's parcels, where a parcel's group is the first groupSize
+// characters of its sheetId (so groupSize 2 gives SS, 4 gives SS76, 6 gives SS7607). Each
+// feature's point is the average of its parcels' centroids (the points /centroids returns).
+// Groups are sorted by groupId.
+export const retrieveGroupCentroids = (orgId, { groupSize }) => {
+  const groups = new Map()
+  for (const parcel of retrieveParcelsInGroup(orgId)) {
+    const groupId = parcel.properties.sheetId.slice(0, groupSize)
+    const [x, y] = pointOnSurface(parcel.geometry)
+    const group = groups.get(groupId) ?? { x: 0, y: 0, count: 0 }
+    group.x += x
+    group.y += y
+    group.count++
+    groups.set(groupId, group)
+  }
+  return {
+    features: [...groups]
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .map(([groupId, { x, y, count }]) => ({
+        groupId,
+        type: 'Feature',
+        geometry: {
+          type: 'Point',
+          coordinates: [roundTo8dp(x / count), roundTo8dp(y / count)]
+        },
+        properties: { featureCount: String(count) }
+      }))
+  }
+}
 
 // True if a bbox ([minX, minY, maxX, maxY]) is all zeros, which upstream treats as "everywhere"
 const isEverywhere = (bbox) => bbox.every((value) => value === 0)
