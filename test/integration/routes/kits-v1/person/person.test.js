@@ -1175,7 +1175,9 @@ describe('Person routes', () => {
     // expected responses are what upstream (KITS upgrade) returned for the same kinds of request
     describe('matching upstream', () => {
       const personId = '11111111'
+      // not in the mock data
       const unknownPersonId = '99999999'
+      const ONE_DAY_MS = 24 * 60 * 60 * 1000
       const json = { 'content-type': 'application/json' }
 
       const put = (payload, { id = personId, headers = json } = {}) =>
@@ -1404,7 +1406,10 @@ describe('Person routes', () => {
         ['firstName is missing', { firstName: undefined }],
         ['the landline has under 5 digits', { landline: '0123' }],
         ['otherTitle is over 100 characters', { otherTitle: 'A'.repeat(101) }],
-        ['dateOfBirth is in the future', { dateOfBirth: Date.now() + 86400000 }]
+        [
+          'dateOfBirth is in the future',
+          { dateOfBirth: Date.now() + ONE_DAY_MS }
+        ]
       ])(
         'should return a 422, not a 400, when %s and the city is too long',
         async (_, changes) => {

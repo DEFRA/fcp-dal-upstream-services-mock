@@ -796,7 +796,7 @@ paths:
                     example: 500
                   message:
                     type: string
-                    example: 'There was an error processing your request. It has been logged (ID 795db859e77f3e29).'
+                    example: 'There was an error processing your request. It has been logged (ID 704b9f3b19536a35).'
 
 components:
   responses:
