@@ -27,6 +27,7 @@ describe('Fake Land Use data', () => {
 
     expect(statusCode).toBe(200)
     expect(result).toConformToSchema(schema)
+    expect(result.data.length).toBeGreaterThan(0)
     expect(result.data.every((landUse) => landUse.sbi === '822222222')).toBe(
       true
     )
@@ -35,11 +36,13 @@ describe('Fake Land Use data', () => {
   it('should GET Land Use data with overrides defined in the id-lookups', async () => {
     const { result, statusCode } = await server.inject({
       method: 'GET',
-      url: '/SitiAgriApi/cv/landUseByBusinessParcel/sheet/TE0001/parcel/1001/sbi/811111111/list'
+      url: '/SitiAgriApi/cv/landUseByBusinessParcel/sheet/SS7607/parcel/9466/sbi/811111111/list'
     })
 
     expect(statusCode).toBe(200)
     expect(result).toConformToSchema(schema)
+    // every() is true for an empty array, so check there's data first
+    expect(result.data.length).toBeGreaterThan(0)
     expect(result.data.every((landUse) => landUse.sbi === '811111111')).toBe(
       true
     )
@@ -71,7 +74,7 @@ describe('Fake Land Use data', () => {
     expect(result.data.every((landUse) => landUse.sbi === '822222222')).toBe(
       true
     )
-    expect(result.data[0].lu_code).toBe('OOYCS')
+    expect(result.data[0].lu_code).toBe('FZGZK')
   })
 
   it('should GET same fake generated land use data with pointInTime filter', async () => {
@@ -86,7 +89,7 @@ describe('Fake Land Use data', () => {
     expect(result.data.every((landUse) => landUse.sbi === '822222222')).toBe(
       true
     )
-    expect(result.data[0].lu_code).toBe('OOYCS')
+    expect(result.data[0].lu_code).toBe('FZGZK')
   })
 
   it('should return 404 when pointInTime filter is not conform to the expected pattern', async () => {
@@ -100,7 +103,7 @@ describe('Fake Land Use data', () => {
   it('should return empty array when no parcel found', async () => {
     const { statusCode, result } = await server.inject({
       method: 'GET',
-      url: '/SitiAgriApi/cv/landUseByBusinessParcel/sheet/TE0001/parcel/NOTFOUND/sbi/811111111/list'
+      url: '/SitiAgriApi/cv/landUseByBusinessParcel/sheet/SS7607/parcel/NOTFOUND/sbi/811111111/list'
     })
     expect(statusCode).toBe(200)
     expect(result.data.length).toBe(0)
@@ -109,7 +112,7 @@ describe('Fake Land Use data', () => {
   it('should return empty array when no sheet found', async () => {
     const { statusCode, result } = await server.inject({
       method: 'GET',
-      url: '/SitiAgriApi/cv/landUseByBusinessParcel/sheet/NOTFOUND/parcel/1001/sbi/811111111/list'
+      url: '/SitiAgriApi/cv/landUseByBusinessParcel/sheet/NOTFOUND/parcel/9466/sbi/811111111/list'
     })
     expect(statusCode).toBe(200)
     expect(result.data.length).toBe(0)

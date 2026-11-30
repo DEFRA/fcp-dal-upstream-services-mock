@@ -394,10 +394,10 @@ describe('Land routes', () => {
     describe('filtered by bounding box', () => {
       // Org 111111111's parcels (EPSG:27700):
       //   7386091 (SS7607): extent 276904.2544,107612.2316,276990.727,107722.9364,
-      //                     centroid 276943.6521158268,107664.60404151164
+      //                     centroid 276943.6521,107664.604
       //   7386092 (NY9487): extent 394484.5423,587603.2187,394836.9174,588310.873,
       //                     centroid 394642.22426337743,587938.2279206838
-      const CENTROID_X = '276943.6521158268'
+      const CENTROID_X = '276943.6521'
       const parcelIdsForBbox = async (bbox, query = '') => {
         const { result, statusCode } = await server.inject({
           method: 'GET',
@@ -540,9 +540,9 @@ describe('Land routes', () => {
       return result
     }
 
-    // Rounded to 8 decimal places
-    const ss7607 = [276943.65211583, 107664.60404151]
-    const ny9487 = [394642.22426338, 587938.22792068]
+    // Each parcel's centroid, which is rounded to 4 decimal places
+    const ss7607 = [276943.6521, 107664.604]
+    const ny9487 = [394642.2243, 587938.2279]
     const groupFeature = (groupId, coordinates, featureCount) => ({
       groupId,
       type: 'Feature',
@@ -583,8 +583,8 @@ describe('Land routes', () => {
     )
 
     test("should place each group at the average of its parcels' centroids", async () => {
-      // Org 3009309 has two parcels in SE and one in TF
-      const organisationId = '3009309' // sfd-id-check: allow - organisation ID
+      // Org 3010006 has two parcels in TL and one in NY
+      const organisationId = '3010006' // sfd-id-check: allow - organisation ID
       const { result: geometries } = await server.inject({
         method: 'GET',
         url: `/lms/organisation/${organisationId}/geometries?bbox=0,0,0,0`
@@ -594,17 +594,17 @@ describe('Land routes', () => {
         url: `/lms/organisation/${organisationId}/centroids`
       })
       // /centroids is in the same order as /geometries
-      const inSE = centroids.filter((_, i) =>
-        geometries.features[i].properties.sheetId.startsWith('SE')
+      const inTL = centroids.filter((_, i) =>
+        geometries.features[i].properties.sheetId.startsWith('TL')
       )
-      expect(inSE).toHaveLength(2)
+      expect(inTL).toHaveLength(2)
 
       const { features } = await getGroups('?groupSize=2', organisationId)
-      const se = features.find(({ groupId }) => groupId === 'SE')
-      expect(se.properties.featureCount).toBe('2')
-      const [x, y] = se.geometry.coordinates
-      expect(x).toBeCloseTo((inSE[0].x + inSE[1].x) / 2, 3)
-      expect(y).toBeCloseTo((inSE[0].y + inSE[1].y) / 2, 3)
+      const tl = features.find(({ groupId }) => groupId === 'TL')
+      expect(tl.properties.featureCount).toBe('2')
+      const [x, y] = tl.geometry.coordinates
+      expect(x).toBeCloseTo((inTL[0].x + inTL[1].x) / 2, 3)
+      expect(y).toBeCloseTo((inTL[0].y + inTL[1].y) / 2, 3)
       expect(
         features.reduce(
           (total, { properties }) => total + Number(properties.featureCount),

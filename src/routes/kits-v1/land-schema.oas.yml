@@ -388,7 +388,7 @@ components:
       description: OS map sheet identifier
       schema:
         type: string
-        examples: ['TE0001']
+        examples: ['SS7607']
     parcelId:
       name: parcelId
       in: path
@@ -396,7 +396,7 @@ components:
       description: Parcel identifier within the OS sheet
       schema:
         type: string
-        examples: ['1001']
+        examples: ['9466']
 
   securitySchemes:
     mTLS:

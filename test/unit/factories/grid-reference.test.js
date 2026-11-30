@@ -33,7 +33,9 @@ describe('gridReference', () => {
     [-1, 100],
     [100, -1],
     [700000, 100],
-    [100, 1300000]
+    [100, 1300000],
+    [Number.NaN, 100],
+    [100, Number.NaN]
   ])('should return null for a point outside the grid (%d, %d)', (e, n) => {
     expect(gridReference(e, n, 1)).toBeNull()
   })
@@ -82,6 +84,26 @@ describe('pointOnSurface', () => {
     }
     expect(pointOnSurface(geometry)).toEqual([1050, 1050])
   })
+
+  test('should fall back to the first vertex for a zero-area polygon', () => {
+    const sliver = [
+      [100, 100],
+      [200, 200],
+      [300, 300],
+      [100, 100]
+    ]
+    expect(pointOnSurface({ type: 'Polygon', coordinates: [sliver] })).toEqual([
+      100, 100
+    ])
+  })
+
+  test('should round the point to 4 decimal places', () => {
+    const geometry = {
+      type: 'Polygon',
+      coordinates: [square(0, 0, 1 / 3)]
+    }
+    expect(pointOnSurface(geometry)).toEqual([0.1667, 0.1667])
+  })
 })
 
 describe('parcelReference', () => {
@@ -107,6 +129,13 @@ describe('parcelReference', () => {
       sheetId: 'TQ3080',
       parcelId: '0000'
     })
+  })
+
+  test('should throw for a parcel outside the grid', () => {
+    const geometry = { type: 'Polygon', coordinates: [square(-500, 100, 10)] }
+    expect(() => parcelReference(geometry)).toThrow(
+      'outside the British National Grid'
+    )
   })
 
   test('should give every synthetic geometry a different reference', () => {

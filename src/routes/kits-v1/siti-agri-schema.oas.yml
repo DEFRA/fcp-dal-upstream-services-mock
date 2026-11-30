@@ -163,8 +163,8 @@ paths:
           schema:
             type: string
             examples:
-              - 'TE0001'
-              - 'TE0002'
+              - 'SS7607'
+              - 'NY9487'
         - name: 'parcel'
           in: path
           description: 'Parcel of the business to retrieve land use for.'
@@ -172,8 +172,8 @@ paths:
           schema:
             type: string
             examples:
-              - '1001'
-              - '1002'
+              - '9466'
+              - '6493'
         - name: 'sbi'
           in: path
           description: 'SBI of the business to retrieve land use for a specific parcel on a specific sheet.'
@@ -556,10 +556,10 @@ components:
           example: '890000001'
         sheet_name:
           type: string
-          example: 'TE0001'
+          example: 'SS7607'
         parcel_name:
           type: string
-          example: '1001'
+          example: '9466'
       required:
         - dt_delete
         - end_date

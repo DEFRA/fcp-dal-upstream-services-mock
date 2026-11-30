@@ -129,18 +129,21 @@ const retrieveParcelsInGroup = (orgId, group) => {
   const { parcelsDetailsGeo } = retrieveOrgLand(orgId)
   const parcels = parcelsDetailsGeo.map(({ parcel }) => parcel)
   return group
-    ? parcels.filter((parcel) => parcel.properties.sheetId.startsWith(group))
+    ? parcels.filter((parcel) =>
+        // A hand-written parcel might not have a sheetId
+        (parcel.properties.sheetId ?? '').startsWith(group)
+      )
     : parcels
 }
 
-const roundTo4dp = (value) => Math.round(value * 10_000) / 10_000
 const roundTo8dp = (value) => Math.round(value * 100_000_000) / 100_000_000
 
 export const retrieveParcelCentroids = (orgId, { group } = {}) =>
   retrieveParcelsInGroup(orgId, group).map((parcel) => {
-    // A point guaranteed to lie inside the parcel, so it's always in the parcel's own sheet
+    // A point inside the parcel (already rounded to 4 dp), so it's always in the parcel's
+    // own sheet
     const [x, y] = pointOnSurface(parcel.geometry)
-    return { x: roundTo4dp(x), y: roundTo4dp(y) }
+    return { x, y }
   })
 
 // One feature per group of the org's parcels, where a parcel's group is the first groupSize
@@ -150,7 +153,7 @@ export const retrieveParcelCentroids = (orgId, { group } = {}) =>
 export const retrieveGroupCentroids = (orgId, { groupSize }) => {
   const groups = new Map()
   for (const parcel of retrieveParcelsInGroup(orgId)) {
-    const groupId = parcel.properties.sheetId.slice(0, groupSize)
+    const groupId = (parcel.properties.sheetId ?? '').slice(0, groupSize)
     const [x, y] = pointOnSurface(parcel.geometry)
     const group = groups.get(groupId) ?? { x: 0, y: 0, count: 0 }
     group.x += x

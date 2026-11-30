@@ -17,11 +17,10 @@ const SQUARE = 100_000
  * @returns {string|null} The grid reference, or null if the point is outside the grid
  */
 export const gridReference = (easting, northing, digits) => {
+  // Written so that NaN is outside the grid too
   if (
-    easting < 0 ||
-    easting >= GRID_WIDTH ||
-    northing < 0 ||
-    northing >= GRID_HEIGHT
+    !(easting >= 0 && easting < GRID_WIDTH) ||
+    !(northing >= 0 && northing < GRID_HEIGHT)
   ) {
     return null
   }
@@ -83,7 +82,12 @@ const pointInPolygon = (point, [exterior, ...holes]) =>
 
 // The centroid when it's inside the polygon, otherwise the middle of the widest inside span
 // of a horizontal line through the centroid (for L-shapes, holes, etc.)
+// A zero-area (degenerate) ring has no centroid or inside, so it falls back to its first vertex.
 const polygonPointOnSurface = (rings) => {
+  const fallback = rings[0][0]
+  if (ringArea(rings[0]) === 0) {
+    return fallback
+  }
   const centroid = ringCentroid(rings[0])
   if (pointInPolygon(centroid, rings)) {
     return centroid
@@ -100,6 +104,9 @@ const polygonPointOnSurface = (rings) => {
       }
     }
   }
+  if (crossings.length < 2) {
+    return fallback
+  }
   crossings.sort((a, b) => a - b)
   let best = [crossings[0], crossings[1]]
   for (let i = 2; i + 1 < crossings.length; i += 2) {
@@ -113,9 +120,12 @@ const polygonPointOnSurface = (rings) => {
 // Geometries are shared between parcels (and orgs), so cache each one's point
 const pointCache = new WeakMap()
 
+const roundTo4dp = (value) => Math.round(value * 10_000) / 10_000
+
 /**
  * Finds a point guaranteed to lie inside a Polygon or MultiPolygon (inside its largest
- * polygon, for a MultiPolygon).
+ * polygon, for a MultiPolygon). It's rounded to 4 decimal places (0.1 mm), as /centroids
+ * returns it, so the sheetId, parcelId, /centroids and the bbox filter all use the same point.
  * @param {{type: string, coordinates: Array}} geometry - GeoJSON Polygon or MultiPolygon
  * @returns {number[]} The point as [easting, northing]
  */
@@ -128,7 +138,7 @@ export const pointOnSurface = (geometry) => {
     const largest = polygons.reduce((a, b) =>
       ringArea(b[0]) > ringArea(a[0]) ? b : a
     )
-    pointCache.set(geometry, polygonPointOnSurface(largest))
+    pointCache.set(geometry, polygonPointOnSurface(largest).map(roundTo4dp))
   }
   return pointCache.get(geometry)
 }
@@ -137,13 +147,20 @@ export const pointOnSurface = (geometry) => {
  * Works out a parcel's sheetId and parcelId from its geometry.
  * @param {{type: string, coordinates: Array}} geometry - GeoJSON Polygon or MultiPolygon in EPSG:27700
  * @returns {{sheetId: string, parcelId: string}} The parcel reference, e.g. SS7607 / 9466
+ * @throws {Error} If the parcel isn't on the British National Grid
  */
 export const parcelReference = (geometry) => {
   const [easting, northing] = pointOnSurface(geometry)
+  const sheetId = gridReference(easting, northing, 2)
+  if (sheetId === null) {
+    throw new Error(
+      `Parcel at (${easting}, ${northing}) is outside the British National Grid`
+    )
+  }
   const tensOfMetres = (value) =>
     String(Math.floor((value % 1000) / 10)).padStart(2, '0')
   return {
-    sheetId: gridReference(easting, northing, 2),
+    sheetId,
     parcelId: `${tensOfMetres(easting)}${tensOfMetres(northing)}`
   }
 }

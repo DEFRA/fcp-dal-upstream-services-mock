@@ -42,6 +42,9 @@ const DOUBLE_FIELD_PROBABILITY = 0.2
 // line with real parcels, so each parcel adds ~2.2KB to a geometries response.
 const MIN_EDGE_SEGMENTS = 8
 const MAX_EDGE_SEGMENTS = 33
+// Farms placed in a row that may overlap an existing farm before giving up, so asking for
+// more parcels than fit around the anchors fails instead of looping forever
+const MAX_FARM_ATTEMPTS = 1000
 
 // Small, fast, seedable PRNG (mulberry32)
 const createRandom = (seed) => () => {
@@ -100,6 +103,7 @@ export const generateFarmParcelGeometries = (count, seed = 27700) => {
 
   const farms = []
   const geometries = []
+  let failedAttempts = 0
 
   while (geometries.length < count) {
     const cellSize = uniform(90, 260)
@@ -116,7 +120,15 @@ export const generateFarmParcelGeometries = (count, seed = 27700) => {
       x0 + cols * cellSize + margin,
       y0 + rows * cellSize + margin
     ]
-    if (farms.some((other) => overlaps(box, other))) continue
+    if (farms.some((other) => overlaps(box, other))) {
+      if (++failedAttempts >= MAX_FARM_ATTEMPTS) {
+        throw new Error(
+          `Can't fit ${count} parcels: no room for another farm after ${geometries.length}`
+        )
+      }
+      continue
+    }
+    failedAttempts = 0
     farms.push(box)
 
     // Shared, jittered grid corners: lattice[c][r] is the bottom-left of cell (c, r)
