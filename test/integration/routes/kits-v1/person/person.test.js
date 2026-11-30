@@ -1236,6 +1236,19 @@ describe('Person routes', () => {
         expect(address.city).toBeNull()
       })
 
+      it('should clear doNotContact to false when it is null', async () => {
+        // arrange
+        await put(await withChanges({ doNotContact: true }))
+        const body = await withChanges({ doNotContact: null })
+
+        // act
+        const { statusCode } = await put(body)
+
+        // assert
+        expect(statusCode).toBe(204)
+        expect((await current()).doNotContact).toBe(false)
+      })
+
       it('should clear the other fields when only the names are given', async () => {
         // arrange
         const { firstName, lastName, address } = await current()
@@ -1410,6 +1423,40 @@ describe('Person routes', () => {
         // assert
         expect(statusCode).toBe(400)
         expect(payload).toBe('')
+      })
+
+      it.each([
+        ['the landline is over 50 letters', { landline: 'a'.repeat(51) }],
+        [
+          'the landline is over 50 characters with a letter',
+          { landline: `${'0'.repeat(50)}a` }
+        ],
+        ['the mobile is over 50 letters', { mobile: 'a'.repeat(51) }]
+      ])('should return a 422, not a 400, when %s', async (_, changes) => {
+        // arrange
+        const body = await withChanges(changes)
+
+        // act
+        const { statusCode } = await put(body)
+
+        // assert
+        expect(statusCode).toBe(422)
+      })
+
+      it('should return a 422, not a 500, when the landline is over 50 letters and the postcode only fits without its spaces', async () => {
+        // arrange
+        const before = await current()
+        const body = JSON.stringify({
+          ...before,
+          landline: 'a'.repeat(51),
+          address: { ...before.address, postalCode: 'AAAA AAAA' }
+        })
+
+        // act
+        const { statusCode } = await put(body)
+
+        // assert
+        expect(statusCode).toBe(422)
       })
 
       it('should return a 500 when the postcode only fits without its spaces', async () => {

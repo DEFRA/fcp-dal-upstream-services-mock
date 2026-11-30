@@ -44,8 +44,8 @@ usage() {
   echo "      checked when a person is explicitly defined in an environment variable:"
   echo "  CONTRACT_WRITE_PERSON_ID - personId to update, lock and unlock; the update request"
   echo "                             examples overwrite their details"
-  echo "      The update request examples are always sent to a person that doesn't exist, to check"
-  echo "      the 404; the run stops if that person exists:"
+  echo "      Two invalid update request examples are always sent to a person that doesn't exist, to"
+  echo "      check the 404 and the 400 before it; the run stops if that person exists:"
   echo "  CONTRACT_MISSING_PERSON_ID - a personId that doesn't exist (default 99999999)"
   echo
   echo "NOTE: additionally the following environment variables must be set:"
@@ -330,9 +330,10 @@ del(.paths["/person/{personId}/deactivate"], .paths["/person/create"]) |
     # lock and unlock that person, and overwrite their details with the update request examples, so
     # use a person that is safe to modify (use RP Gateway to verify the state of that person before
     # the run, then manually restore that state).
-    # The update request examples are also sent to CONTRACT_MISSING_PERSON_ID, whether or not
-    # CONTRACT_WRITE_PERSON_ID is set, to check the 404 (and the 400 that comes before it). That
-    # changes nothing, and the run stops if that person turns out to exist.
+    # Two of the update request examples are also sent to CONTRACT_MISSING_PERSON_ID, whether or
+    # not CONTRACT_WRITE_PERSON_ID is set: missingFirstName for the 404 (upstream looks up the
+    # person before checking the names) and notAnObject for the 400 that comes before it. Neither
+    # is a valid update, and the run stops if that person turns out to exist.
     require_numeric CONTRACT_MISSING_PERSON_ID
     missing_person_operation='updatePersonDetails'
     # newer schemathesis versions complete or drop request examples that don't match the request
@@ -341,7 +342,8 @@ del(.paths["/person/{personId}/deactivate"], .paths["/person/create"]) |
     # update only ever gets the examples phase.
     mutations="${mutations}"' |
 .paths["/person/{personId}"].put.requestBody.content["application/json"].schema = {}'
-    missing_person_mutations='.paths["/person/{personId}"].put.parameters[0].schema.examples = [env(CONTRACT_MISSING_PERSON_ID)]'
+    missing_person_mutations='.paths["/person/{personId}"].put.parameters[0].schema.examples = [env(CONTRACT_MISSING_PERSON_ID)] |
+.paths["/person/{personId}"].put.requestBody.content["application/json"].examples |= pick(["missingFirstName", "notAnObject"])'
     if [ -n "${CONTRACT_WRITE_PERSON_ID}" ]; then
       require_numeric CONTRACT_WRITE_PERSON_ID
       mutations="${mutations}"' |
@@ -439,6 +441,8 @@ if [ "${gateway}" = "kits-internal" ]; then # KITS internal gateway
       -v ${baseDir}/schemathesis.toml:/tmp/schemathesis.toml:ro \
       -v ${baseDir}/hooks.py:/app/hooks.py:ro \
       -e SCHEMATHESIS_HOOKS=hooks \
+      -e CONTRACT_WRITE_PERSON_ID \
+      -e CONTRACT_MISSING_PERSON_ID \
       schemathesis/schemathesis:stable \
         --config-file /tmp/schemathesis.toml \
         run "${SCHEMA_FILE:-/tmp/schema.json}" \

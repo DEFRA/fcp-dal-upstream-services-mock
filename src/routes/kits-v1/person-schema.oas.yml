@@ -696,15 +696,28 @@ paths:
                   mobile: '07700900123'
                   email: 'contract.test@example.com'
                   doNotContact: false
+                  # ignored upstream
+                  unknownField: 'ignored'
                   address:
                     address1: '1 Contract Test'
                     address2: 'Second Line'
+                    address3: 'Third Line'
+                    address4: 'Fourth Line'
+                    address5: 'Fifth Line'
+                    pafOrganisationName: 'Contract Test Ltd'
+                    flatName: 'Flat 1'
+                    buildingNumberRange: '1-3'
                     buildingName: 'Contract House'
                     street: 'Test Street'
+                    dependentLocality: 'Test Green'
+                    doubleDependentLocality: 'Test End'
                     city: 'TESTVILLE'
                     county: 'Testshire'
                     postalCode: 'TE1 2ST'
                     country: 'United Kingdom'
+                    uprn: '000000000001'
+                    # ignored upstream
+                    unknownField: 'ignored'
               missingFirstName:
                 summary: 'No firstName (422)'
                 value:

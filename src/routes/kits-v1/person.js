@@ -216,29 +216,27 @@ const POSTCODE_MAX_LENGTH = 8
 
 // the status upstream gives a body that maps, or 204 when it is valid
 const updatePersonPayloadStatus = (body) => {
-  const failedPaths = new Set()
-  const tooLongPaths = new Set()
-  if (!validateUpdatePersonPayload(body)) {
-    for (const {
-      instancePath,
-      keyword
-    } of validateUpdatePersonPayload.errors) {
-      if (keyword === 'maxLength' && lengthLimitedPath.test(instancePath)) {
-        tooLongPaths.add(instancePath)
-      } else {
-        failedPaths.add(instancePath)
-      }
-    }
-  }
-  for (const path of tooLongPaths) {
-    // the oneOf and null type errors for a field that is only too long, and for the address
-    // object around it
-    for (const failedPath of failedPaths) {
-      if (failedPath && path.startsWith(failedPath)) {
-        failedPaths.delete(failedPath)
-      }
-    }
-  }
+  const errors = validateUpdatePersonPayload(body)
+    ? []
+    : validateUpdatePersonPayload.errors
+  const isTooLong = ({ instancePath, keyword }) =>
+    keyword === 'maxLength' && lengthLimitedPath.test(instancePath)
+  const tooLongPaths = new Set(
+    errors.filter(isTooLong).map(({ instancePath }) => instancePath)
+  )
+  // the oneOf and null type errors that only come from a field being too long, on that field
+  // and on the address object around it. other errors on the field, like a pattern, still fail
+  const isFromTooLong = ({ instancePath, keyword }) =>
+    instancePath !== '' &&
+    (keyword === 'oneOf' || keyword === 'type') &&
+    [...tooLongPaths].some(
+      (path) => path === instancePath || path.startsWith(`${instancePath}/`)
+    )
+  const failedPaths = new Set(
+    errors
+      .filter((error) => !isTooLong(error) && !isFromTooLong(error))
+      .map(({ instancePath }) => instancePath)
+  )
   const futureDateOfBirth =
     body.dateOfBirth != null && Number(body.dateOfBirth) > Date.now()
   if (failedPaths.size > 0 || futureDateOfBirth) {

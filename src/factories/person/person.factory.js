@@ -242,6 +242,8 @@ export const updatePerson = (personId, updatesToPerson) => {
   const person = retrievePerson(personId)
   const updatedPerson = applyUpdates(personUpdateSchema, person, {
     ...updatesToPerson,
+    // upstream clears doNotContact to false when it is null, as when it is missing
+    doNotContact: updatesToPerson.doNotContact ?? false,
     // upstream keeps the address when it is missing or null
     address: updatesToPerson.address ?? person.address
   })

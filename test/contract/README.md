@@ -87,9 +87,11 @@ The run changes KITS as follows, so check the person's state in RP Gateway befor
 - the update's "every field" request example overwrites their details, including their email address, which resets
   their email validation; the update's other examples are rejected, and change nothing
 
-The update's request examples are also sent to a person that doesn't exist, whether or not `CONTRACT_WRITE_PERSON_ID`
-is set, to check the 404 (and the 400 that comes before it). That person is `CONTRACT_MISSING_PERSON_ID`, `99999999` by
-default, and the run stops before sending anything if `GET /person/{personId}/summary` doesn't return a 404 for it.
+Two of the update's request examples are also sent to a person that doesn't exist, whether or not
+`CONTRACT_WRITE_PERSON_ID` is set: the one without a first name, to check the 404 (KITS looks the person up before
+checking the names), and the one that isn't an object, to check the 400 that comes before it. Neither is a valid update.
+That person is `CONTRACT_MISSING_PERSON_ID`, `99999999` by default, and the run stops before sending anything if
+`GET /person/{personId}/summary` doesn't return a 404 for it.
 
 The create and deactivate operations are never checked against KITS, as every accepted create makes a new person and
 deactivate cannot be undone.
@@ -119,10 +121,15 @@ SCHEMAS="land bank" npm run test:contract
 Custom schemathesis checks are defined in [hooks.py](./hooks.py) for constraints that cannot be expressed in OAS.
 
 The `person_update_data_acceptance` check replaces the standard `positive_data_acceptance` check for
-`PUT /person/{personId}`. Schemathesis sends every request example as valid data, so the check expects the examples
-that upstream rejects to be rejected: a body that isn't an object with a 400, a body without both names with a 422 (or
-a 404 for a person that doesn't exist), and a future date of birth with a 422. It delegates to the standard check in
-other cases.
+`PUT /person/{personId}`. Against KITS, the run passes `CONTRACT_WRITE_PERSON_ID` and `CONTRACT_MISSING_PERSON_ID` to
+the check, so it expects the exact status KITS gives each request example: a 400 for a body that isn't an object, then a
+404 for the person that doesn't exist, then a 422 for a body without both names or with a future date of birth, and a
+204 otherwise.
+
+For any other person, as in the local mock run, schemathesis still sends every request example as valid data, so the
+check expects the examples that upstream rejects to be rejected: a body that isn't an object with a 400, a body without
+both names with a 422 (or a 404 for a person that doesn't exist), and a future date of birth with a 422. It delegates to
+the standard check in other cases.
 
 This preserves the generated test data and existing test phases.
 
