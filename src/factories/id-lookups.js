@@ -4,6 +4,8 @@ import {
   fcpBusinessLookupPerformance,
   fcpPersonLookupPerformance
 } from './fcp-test-data/performance.js'
+import { generateFarmParcelGeometries } from './land/farm-parcels.js'
+import { areaHectares, parcelReference } from './land/grid-reference.js'
 import { sfdBusinessLookup, sfdPersonLookup } from './sfd-test-data/index.js'
 
 // CRN ranges (all CRNs are 10 digits and at least 9000000000):
@@ -252,21 +254,22 @@ const validGeometries = JSON.parse(
   fs.readFileSync(new URL('./valid-geometries.json', import.meta.url))
 )
 // Number of parcels for the large-geometries org (9300000). Each parcel adds
-// roughly 2.2KB to the /lms/organisation/{organisationId}/geometries response,
-// so this gives a payload of ~50MB for testing large responses.
+// roughly 2.1KB to the /lms/organisation/{organisationId}/geometries response,
+// so this gives a payload of ~47MB for testing large responses.
 const LARGE_GEOMETRIES_PARCEL_COUNT = 23000
 
-// Built deterministically (no faker) so the payload size is stable.
+// Distinct, non-overlapping field-shaped parcels grouped into farms across rural England,
+// built deterministically (no faker) so the payload is stable. The sheetId, parcelId and
+// area all match each parcel's geometry.
 const generateLargeGeometriesParcels = (count) =>
-  Array.from({ length: count }, (_, i) => ({
+  generateFarmParcelGeometries(count).map((geometry, i) => ({
     id: 9300000 + i,
     properties: {
-      area: String(1000 + (i % 100000) / 10),
+      area: areaHectares(geometry).toFixed(4),
       pendingDigitisation: false,
-      sheetId: `LG${String(Math.floor(i / 10000)).padStart(4, '0')}`,
-      parcelId: String(i % 10000).padStart(4, '0')
+      ...parcelReference(geometry)
     },
-    geometry: validGeometries[i % validGeometries.length],
+    geometry,
     uses: []
   }))
 
@@ -331,8 +334,9 @@ export const orgIdLookup = {
           properties: {
             area: '10270.39',
             pendingDigitisation: false,
-            sheetId: 'TE0001',
-            parcelId: '1001'
+            // Matches where validGeometries[0] is (see land/grid-reference.js) which is synthetic data.
+            sheetId: 'SS7607',
+            parcelId: '9466'
           },
           geometry: validGeometries[0],
           covers: [
@@ -370,8 +374,9 @@ export const orgIdLookup = {
           properties: {
             area: '10270.39',
             pendingDigitisation: 'false',
-            sheetId: 'TE0002',
-            parcelId: '1002'
+            // Matches where validGeometries[1] is
+            sheetId: 'NY9487',
+            parcelId: '6493'
           },
           geometry: validGeometries[1],
           uses: [{}]

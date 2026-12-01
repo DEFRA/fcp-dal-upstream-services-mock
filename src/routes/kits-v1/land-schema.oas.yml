@@ -174,8 +174,14 @@ paths:
           in: query
           required: true
           description: |
-            Bounding box as comma-separated string: `left,bottom,right,top` (minLon,minLat,maxLon,maxLat).
-            Pass `0,0,0,0` to retrieve all geometries
+            Bounding box as comma-separated string: `left,bottom,right,top`, i.e.
+            `minX,minY,maxX,maxY` in British National Grid (EPSG:27700) metres, the same as the
+            geometries. Returns the parcels whose centroid is in the box. Pass `0,0,0,0` to
+            retrieve all geometries.
+
+            The mock uses the point `/centroids` returns as the centroid. The left and bottom
+            edges are in the box but the right and top aren't, so each parcel is in exactly one
+            of a set of tiles that share edges.
           schema:
             type: string
             minLength: 1
@@ -183,9 +189,14 @@ paths:
         - name: group
           in: query
           required: false
-          description: Optional group filter. (Not used by mock)
+          description: |
+            Optional group filter: a sheetId prefix, e.g. `SS`, `SS76` or `SS7607`. Only parcels
+            whose sheetId starts with it are returned, as upstream does. So `SS` is a 100 km
+            square and `SS7607` a single 1 km sheet, but `SS76` is a strip 1 km wide (easting
+            276-277 km) and 100 km tall, not a 10 km square.
           schema:
             type: string
+            examples: ['SS7607']
         - name: historicDate
           in: query
           required: false
@@ -226,6 +237,130 @@ paths:
               schema:
                 type: string
 
+  /lms/organisation/{organisationId}/centroids:
+    get:
+      tags:
+        - organisation
+      summary: Get parcel centroids for an organisation
+      operationId: getParcelsCentroids
+      description: |
+        Returns one centroid point (x, y) per parcel, optionally filtered by `group`. The
+        response doesn't say which parcel each point belongs to.
+
+        The mock returns a point guaranteed to lie inside each parcel (so always within the
+        parcel's own sheet), in British National Grid (EPSG:27700) metres, rounded to 8 decimal
+        places, in the same order as `/geometries`. It's the parcel's centroid when that's
+        inside the parcel; otherwise (e.g. an L-shape) it's the middle of the widest inside
+        span of a horizontal line through the centroid. For a MultiPolygon parcel it's a point
+        in the largest part, not the centroid of all the parts. A parcel with no geometry has
+        no centroid, so it's left out.
+      parameters:
+        - $ref: '#/components/parameters/organisationId'
+        - name: group
+          in: query
+          required: false
+          description: |
+            Optional group filter: a sheetId prefix, as for `/geometries` (e.g. `SS`, `SS76` or
+            `SS7607`). Only centroids of parcels whose sheetId starts with it are returned.
+          schema:
+            type: string
+            examples: ['SS7607']
+      responses:
+        '200':
+          description: Parcel centroids (empty array if organisationId/group combination results in no match)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Centroid'
+        '403':
+          description: Returned by upstream if organisationId has an invalid format
+          content:
+            text/html:
+              schema:
+                type: string
+        '404':
+          description: |
+            Returned by upstream if organisationId overflows a Java Long (values above
+            9223372036854775807 that still pass the gateway's 19-digit limit).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /lms/organisation/{organisationId}/centroids/groups:
+    get:
+      tags:
+        - organisation
+      summary: Get group centroids for an organisation
+      operationId: getGroupsCentroids
+      description: |
+        Returns one centroid point per group of the organisation's parcels, with the number of
+        parcels in the group. A parcel's group is the first `groupSize` characters of its
+        sheetId, as for the `group` filter on `/geometries` and `/centroids`.
+
+        The mock's point is the average of the group's parcel centroids (the points
+        `/centroids` returns, already rounded to 8 decimal places), in British National Grid
+        (EPSG:27700) metres, rounded to 8 decimal places. Groups are sorted by `groupId`.
+        Parcels with no geometry aren't counted.
+      parameters:
+        - $ref: '#/components/parameters/organisationId'
+        - name: groupSize
+          in: query
+          required: false
+          description: |
+            Length of the group reference: 1 gives 500 km squares (`S`), 2 gives 100 km
+            squares (`SS`), 6 gives 1 km sheets (`SS7607`), and 4 gives strips 1 km wide and
+            100 km tall (`SS76`). Default 3.
+            Below 1, upstream returns `{"type":"FeatureCollection","features":[null]}`. A blank
+            value (including `groupSize=+`, as `+` decodes to a space) gives the default, and
+            any other value that isn't a whole number, including `+1`, returns 404.
+          schema:
+            type: integer
+            default: 3
+            examples: [6]
+      responses:
+        '200':
+          description: |
+            Group centroids (empty feature list if the organisation has no parcels). If
+            groupSize is less than 1, `{"type":"FeatureCollection","features":[null]}`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CapdFeatureCollectionGroupCentroids'
+              examples:
+                groups:
+                  summary: Group centroids
+                  value:
+                    features:
+                      - groupId: SS7607
+                        type: Feature
+                        geometry:
+                          type: Point
+                          coordinates: [276943.65211583, 107664.60404151]
+                        properties:
+                          featureCount: '1'
+                groupSizeBelow1:
+                  summary: groupSize less than 1
+                  value:
+                    type: FeatureCollection
+                    features: [null]
+        '403':
+          description: Returned by upstream if organisationId has an invalid format
+          content:
+            text/html:
+              schema:
+                type: string
+        '404':
+          description: |
+            Returned by upstream if organisationId overflows a Java Long, or groupSize isn't a
+            whole number that fits in a Java int.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
 components:
   parameters:
     organisationId:
@@ -259,7 +394,7 @@ components:
       description: OS map sheet identifier
       schema:
         type: string
-        examples: ['TE0001']
+        examples: ['SS7607']
     parcelId:
       name: parcelId
       in: path
@@ -267,7 +402,7 @@ components:
       description: Parcel identifier within the OS sheet
       schema:
         type: string
-        examples: ['1001']
+        examples: ['9466']
 
   securitySchemes:
     mTLS:
@@ -324,6 +459,17 @@ components:
                 }
 
   schemas:
+    Centroid:
+      type: object
+      x-validation-source: Centroid.java
+      description: 2D centroid point of a parcel.
+      properties:
+        x:
+          type: number
+          description: X coordinate (easting)
+        y:
+          type: number
+          description: Y coordinate (northing)
     ErrorResponse:
       type: object
       properties:
@@ -405,6 +551,45 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ParcelWithGeometryDTO'
+
+    CapdFeatureCollectionGroupCentroids:
+      type: object
+      description: |
+        GeoJSON-style feature collection of group centroids. For a groupSize below 1, upstream
+        adds `type` and returns a single null feature.
+      properties:
+        type:
+          type: string
+          example: FeatureCollection
+        features:
+          type: array
+          items:
+            oneOf:
+              - $ref: '#/components/schemas/GroupWithCentroidDTO'
+              - type: 'null'
+
+    GroupWithCentroidDTO:
+      type: object
+      x-validation-source: GroupWithCentroidDTO.java
+      description: |
+        GeoJSON Feature representing a parcel group centroid. `properties` map
+        contains featureCount (number of parcels in the group, as string).
+      properties:
+        groupId:
+          type: string
+          description: Parcel group identifier (a sheetId prefix)
+          example: SS7607
+        type:
+          type: string
+          description: GeoJSON type (always "Feature")
+          example: Feature
+        geometry:
+          $ref: '#/components/schemas/GeoJsonGeometry'
+        properties:
+          type: object
+          description: Group properties. Keys include featureCount.
+          additionalProperties:
+            type: string
 
     CapdFeatureCollectionLandCovers:
       type: object

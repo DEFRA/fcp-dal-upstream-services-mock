@@ -3,6 +3,8 @@ import { createLogger } from '../../common/helpers/logging/logger.js'
 import {
   retrieveCovers,
   retrieveCoversSummary,
+  retrieveGroupCentroids,
+  retrieveParcelCentroids,
   retrieveParcelDetails,
   retrieveParcelGeometries,
   retrieveParcels
@@ -30,7 +32,8 @@ const extractOrganisationId = (request, { parseAsLong = true } = {}) => {
 }
 
 const validateBbox = (request) => {
-  const { bbox } = request.query
+  // A repeated parameter uses the first value
+  const bbox = [request.query.bbox].flat()[0]
 
   if (!bbox) {
     throw Boom.badRequest('bbox query parameter must be specified')
@@ -48,11 +51,44 @@ const validateBbox = (request) => {
     throw Boom.notFound()
   }
 
-  return bbox
+  return coordinates.map((coordinate) => Number.parseFloat(coordinate))
 }
 
+// group is a sheetId prefix (e.g. SS, SS76 or SS7607): only parcels whose sheetId starts with
+// it are returned. A repeated parameter uses the first value.
+const extractGroup = (request) => [request.query.group].flat()[0]
+
+// groupSize is a Java int defaulting to 3. A blank value (e.g. groupSize=+, as + decodes to a
+// space) also gives the default. Any other value that isn't a whole number fails upstream's
+// query-param conversion with a plain 404, including groupSize=+1 (which decodes to " 1").
+const DEFAULT_GROUP_SIZE = 3
+const INTEGER_PATTERN = /^[+-]?\d+$/
+const JAVA_INT_MAX = 2147483647 // sfd-id-check: allow - Java int limit, not a CRN
+const JAVA_INT_MIN = -2147483648 // sfd-id-check: allow - Java int limit, not a CRN
+
+const extractGroupSize = (request) => {
+  const value = [request.query.groupSize].flat()[0]
+  if (value === undefined || value.trim() === '') {
+    return DEFAULT_GROUP_SIZE
+  }
+  const groupSize = Number(value)
+  if (
+    !INTEGER_PATTERN.test(value) ||
+    groupSize > JAVA_INT_MAX ||
+    groupSize < JAVA_INT_MIN
+  ) {
+    logger.warn(`groupSize is not an integer (${value})`)
+    throw Boom.notFound()
+  }
+  return groupSize
+}
+
+// What upstream returns for a groupSize below 1, whatever the organisation
+const NO_GROUPS_RESPONSE = { type: 'FeatureCollection', features: [null] }
+
 const extractIncludeGeometries = (request) => {
-  const { includeGeometries } = request.query
+  // A repeated parameter uses the first value
+  const includeGeometries = [request.query.includeGeometries].flat()[0]
   return includeGeometries?.toLowerCase() === 'true'
 }
 
@@ -135,14 +171,41 @@ export const land = [
     handler: async (request, h) => {
       const organisationId = extractOrganisationId(request)
 
-      // bbox is required and validated by the upstream API but the mock doesn't
-      // spatially filter on it - the generated parcel geometries aren't tied to
-      // real-world coordinates, so all the org's parcel geometries are returned
-      // regardless of bbox/historicDate.
-      validateBbox(request)
+      // bbox (left,bottom,right,top in EPSG:27700 metres) returns the parcels whose centroid
+      // is in it, and 0,0,0,0 returns every parcel. historicDate is ignored.
+      const bbox = validateBbox(request)
 
-      const geometries = retrieveParcelGeometries(organisationId)
+      const group = extractGroup(request)
+      const geometries = retrieveParcelGeometries(organisationId, {
+        group,
+        bbox
+      })
       return h.response(geometries)
+    }
+  },
+  {
+    method: 'GET',
+    path: '/lms/organisation/{organisationId}/centroids',
+    handler: async (request, h) => {
+      const organisationId = extractOrganisationId(request)
+      const group = extractGroup(request)
+      const centroids = retrieveParcelCentroids(organisationId, { group })
+      return h.response(centroids)
+    }
+  },
+  {
+    method: 'GET',
+    path: '/lms/organisation/{organisationId}/centroids/groups',
+    handler: async (request, h) => {
+      const organisationId = extractOrganisationId(request)
+      const groupSize = extractGroupSize(request)
+      if (groupSize < 1) {
+        return h.response(NO_GROUPS_RESPONSE)
+      }
+      const groupCentroids = retrieveGroupCentroids(organisationId, {
+        groupSize
+      })
+      return h.response(groupCentroids)
     }
   }
 ]
