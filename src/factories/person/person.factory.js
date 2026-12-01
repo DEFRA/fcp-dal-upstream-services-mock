@@ -140,6 +140,9 @@ const peopleInOrgsWhere = (search) => {
     .map((personId) => retrievePerson(personId))
 }
 
+// a shorter name search phrase only matches a whole surname
+const WHOLE_SURNAME_PHRASE_LENGTH = 3
+
 const personMatchers = {
   CUSTOMER_REFERENCE: (crn) =>
     crnToPersonId[crn] ? [retrievePerson(crnToPersonId[crn])] : [],
@@ -147,11 +150,24 @@ const personMatchers = {
     allPeople()
       .filter((person) => person.personalIdentifiers?.includes(identifier))
       .slice(0, 1),
-  // upstream only matches on surname, not firstname/full-name
-  CUSTOMER_NAME: (name) =>
-    allPeople().filter((person) =>
-      person.lastName?.toLowerCase().includes(name.toLowerCase())
-    ),
+  // upstream matches the start of the surname, or the whole surname for a phrase under 3
+  // characters, ignoring case. a non-empty secondary phrase must also start the first name
+  CUSTOMER_NAME: (name, firstName) =>
+    allPeople().filter((person) => {
+      const lastName = `${person.lastName ?? ''}`.toLowerCase()
+      const phrase = name.toLowerCase()
+      const lastNameMatches =
+        phrase.length < WHOLE_SURNAME_PHRASE_LENGTH
+          ? lastName === phrase
+          : lastName.startsWith(phrase)
+      return (
+        lastNameMatches &&
+        (!firstName ||
+          `${person.firstName ?? ''}`
+            .toLowerCase()
+            .startsWith(firstName.toLowerCase()))
+      )
+    }),
   CUSTOMER_POSTCODE: (postcode) =>
     allPeople().filter(
       (person) =>
@@ -165,8 +181,8 @@ const personMatchers = {
     peopleInOrgsWhere((org) => org.traderNumber?.startsWith(phrase))
 }
 
-export const searchPeople = (searchFieldType, searchPhrase) =>
-  personMatchers[searchFieldType](searchPhrase)
+export const searchPeople = (searchFieldType, searchPhrase, secondaryPhrase) =>
+  personMatchers[searchFieldType](searchPhrase, secondaryPhrase)
 
 const normaliseName = (name) => `${name ?? ''}`.trim().toLowerCase()
 // en-CA formats dates as YYYY-MM-DD

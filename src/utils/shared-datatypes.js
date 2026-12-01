@@ -58,11 +58,7 @@ export const checkSearchPhrase = (request, searchFieldTypes) => {
   const phraseType = typeof primarySearchPhrase
   if (
     primarySearchPhrase == null ||
-    !(
-      phraseType === 'string' ||
-      phraseType === 'number' ||
-      (constraints.allowBoolean && phraseType === 'boolean')
-    )
+    !(phraseType === 'string' || phraseType === 'number')
   ) {
     throw Boom.internal(
       'missing or invalid primarySearchPhrase\n' +

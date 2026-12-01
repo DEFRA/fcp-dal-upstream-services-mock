@@ -1,3 +1,4 @@
+import json
 import os
 import time
 
@@ -92,3 +93,41 @@ def person_update_data_acceptance(ctx, response, case):
       raise AssertionError("Future date of birth should have been rejected")
 
   return checks.positive_data_acceptance(ctx, response, case)
+
+
+def expected_search_phrases(search_field_type):
+  """The phrases the run expects upstream to find someone for, by searchFieldType."""
+  try:
+    expected = json.loads(os.environ.get("PERSON_SEARCH_EXPECTED") or "{}")
+  except ValueError:
+    return []
+  return expected.get(search_field_type, []) if isinstance(expected, dict) else []
+
+
+@schemathesis.check
+def person_search_finds_expected(ctx, response, case):
+  """Check that upstream finds someone for each search value the run was given."""
+  if case.method.upper() != "POST" or case.operation.path != "/person/search":
+    return True
+
+  # only the request examples carry the values exactly as given
+  if case.meta is None or case.meta.phase.name != "examples":
+    return True
+
+  body = case.body
+  if not isinstance(body, dict) or not isinstance(body.get("searchFieldType"), str):
+    return True
+
+  search_field_type = body["searchFieldType"].strip().upper()
+  if str(body.get("primarySearchPhrase")) not in expected_search_phrases(search_field_type):
+    return True
+
+  if response.status_code != 200:
+    raise AssertionError(
+      f"Expected a 200 for a {search_field_type} search, got a {response.status_code}"
+    )
+
+  if response.json()["_page"]["totalElements"] < 1:
+    raise AssertionError(f"Expected a {search_field_type} search to find someone")
+
+  return None

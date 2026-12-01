@@ -449,7 +449,7 @@ describe('Basic queries for faked routes', () => {
       test.each([
         ['CUSTOMER_REFERENCE', '9100000000'],
         ['PERSONAL_IDENTIFIER', '910000001'], // sfd-id-check: allow - personal identifier
-        ['CUSTOMER_NAME', 'sEArchington'], // partial surname match, ignoring case
+        ['CUSTOMER_NAME', 'sEArchington'], // the start of the surname, ignoring case
         ['CUSTOMER_POSTCODE', 'ab12 3cd'], // full match, ignoring case and whitespace
         ['VENDOR_NUMBER', '123456'], // people of orgs with a matching vendor number
         ['TRADER_NUMBER', '654321'] // people of orgs with a matching trader number
@@ -537,10 +537,8 @@ describe('Basic queries for faked routes', () => {
           payload: { searchFieldType, primarySearchPhrase, offset, limit }
         })
 
-      test.each([
-        ['/extapi/organisation/search', 'BUSINESS_NAME', 'and'],
-        ['/extapi/person/search', 'CUSTOMER_NAME', 'a']
-      ])(
+      // person search paging follows upstream, see test/integration/routes/kits-v1/person/search.test.js
+      test.each([['/extapi/organisation/search', 'BUSINESS_NAME', 'and']])(
         'slices %s by offset and limit',
         async (url, searchFieldType, primarySearchPhrase) => {
           const all = JSON.parse(

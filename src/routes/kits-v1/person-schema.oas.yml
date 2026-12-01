@@ -426,11 +426,30 @@ paths:
                 additionalProperties: false
         '400':
           description: >
-            The `primarySearchPhrase` is shorter than the minimum length for the selected `searchFieldType`,
-            or the `searchFieldType` is not recognised.
+            "Unable to process JSON" for broken JSON, a body that isn't an object, an unknown or empty
+            `searchFieldType`, an object or array search phrase, or an `offset` or `limit` that isn't an
+            int32 (checked first); otherwise "HTTP 400 Bad Request" for a `primarySearchPhrase` shorter
+            than the minimum length for the `searchFieldType`.
           $ref: '#/components/responses/BadRequest'
+        '415':
+          description: 'The content-type is missing or is not application/json.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 415
+                  message:
+                    type: string
+                    example: 'HTTP 415 Unsupported Media Type'
         '500':
-          description: 'Internal server error, or only `searchFieldType` was provided.'
+          description: >
+            A logged error for an empty or null body, or a missing or null `searchFieldType` or
+            `primarySearchPhrase`; or "HTTP 500 Internal Server Error" for a negative `limit`, an
+            `offset` that makes the page number negative, or a phrase over 32767 UTF-8 bytes (32766 for
+            both phrases of a `CUSTOMER_NAME` search; vendor and trader number searches have no limit).
           content:
             application/json:
               schema:
@@ -441,8 +460,9 @@ paths:
                     example: 500
                   message:
                     type: string
-                    example: >
-                      There was an error processing your request. It has been logged (ID 704b9f3b19536a35).
+                    examples:
+                      - 'There was an error processing your request. It has been logged (ID 704b9f3b19536a35).'
+                      - 'HTTP 500 Internal Server Error'
   /person/check/duplicates:
     post:
       tags:
@@ -880,14 +900,40 @@ components:
     SearchRequestBody:
       type: object
       description: >
-        Search for a person by one of the options. The required length of `primarySearchPhrase` depends
-        on the chosen `searchFieldType`:
+        Search for a person by one of the options. The `searchFieldType` ignores case and the space
+        around it. A number or boolean `primarySearchPhrase` is read as text. The required length of
+        `primarySearchPhrase` depends on the chosen `searchFieldType`:
           - `CUSTOMER_REFERENCE` - the full 10-digit CRN; returns 0 or 1 results.
           - `PERSONAL_IDENTIFIER` - the full personal identifier, at least 9 characters; returns 0 or 1 results.
-          - `CUSTOMER_NAME` - partial first and/or last name (non-empty); returns 0 or more results.
-          - `CUSTOMER_POSTCODE` - full customer postcode, at least 5 characters; returns 0 or more results.
+          - `CUSTOMER_NAME` - the start of the surname, ignoring case, or the whole surname for a phrase
+            under 3 characters (non-empty); a non-empty `secondarySearchPhrase` must also start the first
+            name; returns 0 or more results.
+          - `CUSTOMER_POSTCODE` - full customer postcode, at least 5 characters, ignoring case and spaces;
+            returns 0 or more results.
           - `VENDOR_NUMBER` - at least the first 6 characters of the vendor number; returns 0 or more results.
           - `TRADER_NUMBER` - at least the first 6 characters of the trader number; returns 0 or more results.
+        Results are sorted by `fullName`, comparing characters exactly (so capitals first).
+      properties:
+        secondarySearchPhrase:
+          type: [string, number, boolean, 'null']
+          description: >
+            Only used by a `CUSTOMER_NAME` search, where a non-empty phrase must start the first name,
+            ignoring case.
+        offset:
+          type: [integer, 'null']
+          format: int32
+          minimum: 0
+          description: >
+            The index of the first result wanted. The page returned is `offset` divided by the page size,
+            rounded down, so an offset inside a page returns the whole page.
+        limit:
+          type: [integer, 'null']
+          format: int32
+          minimum: 0
+          maximum: 100
+          description: >
+            The page size, from 1 to 100; 0, null or over 100 gives the default of 20. A negative limit
+            returns a 500.
       oneOf:
         - title: 'Search by CRN'
           properties:

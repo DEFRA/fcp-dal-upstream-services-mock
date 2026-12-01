@@ -70,9 +70,10 @@ usage() {
   echo "  authenticate:   CONTRACT_AUTH_CRNS"
   echo "  land:           CONTRACT_LAND_ORG_ID, CONTRACT_LAND_SHEET_ID, CONTRACT_LAND_PARCEL_ID"
   echo "  organisation:   CONTRACT_ORG_IDS, CONTRACT_ORG_SEARCH_SBIS (3), CONTRACT_ORG_SEARCH_POSTCODE"
-  echo "  person:         CONTRACT_PERSON_IDS, CONTRACT_PERSON_SEARCH_CRNS (3),"
+  echo "  person:         CONTRACT_PERSON_IDS, CONTRACT_PERSON_SEARCH_CRNS (one search each),"
   echo "                  CONTRACT_PERSON_SEARCH_PERSONAL_ID, CONTRACT_PERSON_SEARCH_SURNAME,"
-  echo "                  CONTRACT_PERSON_SEARCH_POSTCODE"
+  echo "                  CONTRACT_PERSON_SEARCH_POSTCODE; each search value you set must find"
+  echo "                  someone upstream"
   echo "  siti-agri:      CONTRACT_SITI_SBIS (applications and CPHs), CONTRACT_SITI_AGREEMENT_SBIS,"
   echo "                  CONTRACT_SITI_LAND_SHEETS, CONTRACT_SITI_LAND_PARCELS, CONTRACT_SITI_LAND_SBI"
   echo "  person-external: CONTRACT_SUMMARY_PERSON_ID (personId in the summary URL used to look up"
@@ -98,6 +99,20 @@ usage() {
 : "${CONTRACT_PERSON_IDS:=9500001,9500002,9500003}"
 # a personId that doesn't exist upstream, checked before it is used
 : "${CONTRACT_MISSING_PERSON_ID:=99999999}"
+# the person search values the caller set, which upstream must find someone for (the defaults
+# below are made up, so they are only checked for a 200)
+PERSON_SEARCH_EXPECTED=$( jq -cn \
+  --arg crns "${CONTRACT_PERSON_SEARCH_CRNS-}" \
+  --arg personal_id "${CONTRACT_PERSON_SEARCH_PERSONAL_ID-}" \
+  --arg surname "${CONTRACT_PERSON_SEARCH_SURNAME-}" \
+  --arg postcode "${CONTRACT_PERSON_SEARCH_POSTCODE-}" \
+  '{
+    CUSTOMER_REFERENCE: ($crns | split(",") | map(gsub("^\\s+|\\s+$"; ""))),
+    PERSONAL_IDENTIFIER: [$personal_id],
+    CUSTOMER_NAME: [$surname],
+    CUSTOMER_POSTCODE: [$postcode]
+  } | map_values(map(select(. != "")))' )
+export PERSON_SEARCH_EXPECTED
 : "${CONTRACT_PERSON_SEARCH_CRNS:=9500001000,9500002000,9500003000}"
 : "${CONTRACT_PERSON_SEARCH_PERSONAL_ID:=910000001}" # sfd-id-check: allow - personal identifier
 : "${CONTRACT_PERSON_SEARCH_SURNAME:=Searchington}"
@@ -316,14 +331,18 @@ del(.paths["/person/{personId}/{email}/confirm"], .paths["/verify-email/{digital
 del(.paths["/person/{personId}/deactivate"], .paths["/person/create"]) |
 .paths["/person/{personId}/summary"].get.parameters[0].schema.examples = env(PERSON_IDS) |
 .paths["/organisation/person/{personId}/summary"].get.parameters[0].schema.examples = env(PERSON_IDS) |
-.components.schemas.SearchRequestBody.examples[0].primarySearchPhrase = env(PERSON_SEARCH_CRNS)[0] |
-.components.schemas.SearchRequestBody.examples[1].primarySearchPhrase = env(PERSON_SEARCH_CRNS)[1] |
-.components.schemas.SearchRequestBody.examples[2].primarySearchPhrase = env(PERSON_SEARCH_CRNS)[2] |
-.components.schemas.SearchRequestBody.examples[3].primarySearchPhrase = strenv(CONTRACT_PERSON_SEARCH_PERSONAL_ID) |
-.components.schemas.SearchRequestBody.examples[4].primarySearchPhrase = strenv(CONTRACT_PERSON_SEARCH_SURNAME) |
-.components.schemas.SearchRequestBody.examples[5].primarySearchPhrase = strenv(CONTRACT_PERSON_SEARCH_POSTCODE) |
-.components.schemas.SearchRequestBody.examples[6].primarySearchPhrase = "123456" |
-.components.schemas.SearchRequestBody.examples[7].primarySearchPhrase = "123456"'
+.components.schemas.SearchRequestBody.examples |= (
+  map(select(.searchFieldType == "CUSTOMER_REFERENCE").primarySearchPhrase = env(PERSON_SEARCH_CRNS)[0]) |
+  map(select(.searchFieldType == "PERSONAL_IDENTIFIER").primarySearchPhrase = strenv(CONTRACT_PERSON_SEARCH_PERSONAL_ID)) |
+  map(select(.searchFieldType == "CUSTOMER_NAME").primarySearchPhrase = strenv(CONTRACT_PERSON_SEARCH_SURNAME)) |
+  map(select(.searchFieldType == "CUSTOMER_POSTCODE").primarySearchPhrase = strenv(CONTRACT_PERSON_SEARCH_POSTCODE))
+) |
+.components.schemas.SearchRequestBody.examples += (
+  env(PERSON_SEARCH_CRNS)[1:] | map({"searchFieldType": "CUSTOMER_REFERENCE", "primarySearchPhrase": .})
+)'
+    # the vendor and trader number examples are sent as they are: upstream found nobody for any
+    # organisation's vendor or trader number tried, so there is no value known to match (see
+    # schemathesis.toml)
     # These write upstream, so they only get the examples phase, as for the organisation schema
     write_operations='^(updatePersonDetails|lockPerson|unlockPerson)$'
     # NOTE: the write operations are only checked when CONTRACT_WRITE_PERSON_ID is set. The run will
@@ -443,6 +462,7 @@ if [ "${gateway}" = "kits-internal" ]; then # KITS internal gateway
       -e SCHEMATHESIS_HOOKS=hooks \
       -e CONTRACT_WRITE_PERSON_ID \
       -e CONTRACT_MISSING_PERSON_ID \
+      -e PERSON_SEARCH_EXPECTED \
       schemathesis/schemathesis:stable \
         --config-file /tmp/schemathesis.toml \
         run "${SCHEMA_FILE:-/tmp/schema.json}" \

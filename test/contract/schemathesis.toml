@@ -21,8 +21,16 @@ enabled = false
 include-path = "/person/search"
 include-method = "POST"
 
-# Skip: upstream accepts invalid search phrases
-# e.g. searchFieldType "CUSTOMER_REFERENCE" with a phrase shorter than the 10-digit CRN still 200s.
+# Skip: upstream accepts requests the schema rejects. It reads a number or boolean phrase as text,
+# so e.g. a decimal phrase, or false as a postcode, is searched for rather than rejected; it treats
+# a limit over 100 as the default of 20; and it truncates a decimal offset or limit. Checked against
+# KITS upgrade with this check enabled.
+#
+# Not emulated: upstream found nobody when searching by any organisation vendor or trader number
+# tried (33 vendor and 6 trader numbers, read from the details of 10 organisations linked to the
+# test person and 88 found by a name search, which may overlap), so how VENDOR_NUMBER and
+# TRADER_NUMBER searches match couldn't be confirmed. The mock returns the people of organisations
+# whose vendor or trader number starts with the phrase.
 [operations.checks.negative_data_rejection]
 enabled = false
 

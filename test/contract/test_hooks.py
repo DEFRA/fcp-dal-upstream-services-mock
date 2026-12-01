@@ -1,8 +1,9 @@
+import json
 import os
 import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
-from hooks import person_update_data_acceptance
+from hooks import person_search_finds_expected, person_update_data_acceptance
 
 class PersonUpdateDataAcceptanceTest(unittest.TestCase):
   NOW = 1700000000000
@@ -204,3 +205,77 @@ class PersonUpdateDataAcceptanceTest(unittest.TestCase):
     # act / assert
     self.assertIs(self.check(), self.builtin_check.return_value)
     self.builtin_check.assert_called_once_with(self.ctx, self.response, self.case)
+
+
+class PersonSearchFindsExpectedTest(unittest.TestCase):
+  CRN = "9500001000"
+
+  def setUp(self):
+    self.ctx = Mock()
+    self.case = SimpleNamespace(
+      method="POST",
+      operation=SimpleNamespace(path="/person/search"),
+      meta=SimpleNamespace(phase=SimpleNamespace(name="examples")),
+      body={"searchFieldType": "CUSTOMER_REFERENCE", "primarySearchPhrase": self.CRN},
+    )
+    self.response = Mock(status_code=200)
+    self.response.json.return_value = {"_page": {"totalElements": 1}}
+    self.enterContext(patch.dict("hooks.os.environ", clear=True))
+    os.environ["PERSON_SEARCH_EXPECTED"] = json.dumps(
+      {"CUSTOMER_REFERENCE": [self.CRN], "CUSTOMER_NAME": []}
+    )
+
+  def check(self):
+    return person_search_finds_expected(self.ctx, self.response, self.case)
+
+  def test_expected_values_that_find_someone_pass(self):
+    for search_field_type in ("CUSTOMER_REFERENCE", " customer_reference "):
+      with self.subTest(search_field_type=search_field_type):
+        # arrange
+        self.case.body = {**self.case.body, "searchFieldType": search_field_type}
+
+        # act / assert
+        self.assertIsNone(self.check())
+
+  def test_expected_values_must_find_someone(self):
+    # arrange
+    self.response.json.return_value = {"_page": {"totalElements": 0}}
+
+    # act / assert
+    with self.assertRaisesRegex(AssertionError, "to find someone"):
+      self.check()
+
+  def test_expected_values_must_get_a_200(self):
+    for status in (400, 404, 500):
+      with self.subTest(status=status):
+        # arrange
+        self.response.status_code = status
+
+        # act / assert
+        with self.assertRaisesRegex(AssertionError, f"Expected a 200 .* got a {status}"):
+          self.check()
+
+  def test_other_cases_are_ignored(self):
+    for name, change in (
+        ("another phrase", {"body": {"searchFieldType": "CUSTOMER_REFERENCE", "primarySearchPhrase": "9999999999"}}),
+        ("a type without expected values", {"body": {"searchFieldType": "CUSTOMER_NAME", "primarySearchPhrase": self.CRN}}),
+        ("a body that isn't an object", {"body": []}),
+        ("a fuzzed case", {"meta": SimpleNamespace(phase=SimpleNamespace(name="fuzzing"))}),
+        ("missing metadata", {"meta": None}),
+        ("another operation", {"operation": SimpleNamespace(path="/organisation/search")}),
+    ):
+      with self.subTest(name=name):
+        # arrange
+        case = SimpleNamespace(**{**vars(self.case), **change})
+        self.response.json.return_value = {"_page": {"totalElements": 0}}
+
+        # act / assert
+        self.assertIs(person_search_finds_expected(self.ctx, self.response, case), True)
+
+  def test_nothing_is_expected_without_the_environment_variable(self):
+    # arrange
+    del os.environ["PERSON_SEARCH_EXPECTED"]
+    self.response.json.return_value = {"_page": {"totalElements": 0}}
+
+    # act / assert
+    self.assertIs(self.check(), True)
