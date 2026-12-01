@@ -50,7 +50,8 @@ const mapPersonToSearchResult = ({
   personalIdentifiers,
   nationalInsuranceNumber: nationalInsuranceNumber || null,
   customerReference: customerReferenceNumber,
-  email,
+  // upstream returns an empty string for a person without an email address
+  email: email ?? '',
   locked,
   deactivated
 })
@@ -309,10 +310,11 @@ const searchPhraseMaxBytes = {
 const SEARCH_DEFAULT_PAGE_SIZE = 20
 const SEARCH_MAX_PAGE_SIZE = 100
 
-// upstream sorts search results by full name, comparing characters exactly (so capitals first)
+// upstream sorts search results by full name, comparing characters exactly (so capitals first),
+// then by id (or crn, which gave the same order for every tie seen)
 const byFullName = (a, b) => {
   if (a.fullName === b.fullName) {
-    return 0
+    return a.id - b.id
   }
   return a.fullName < b.fullName ? -1 : 1
 }

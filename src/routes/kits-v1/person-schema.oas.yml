@@ -1351,7 +1351,8 @@ components:
         customerReference:
           type: string
         email:
-          type: [string, 'null']
+          type: string
+          description: 'An empty string for a person without an email address.'
         locked:
           type: boolean
         deactivated:

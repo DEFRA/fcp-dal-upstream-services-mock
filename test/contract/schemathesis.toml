@@ -27,10 +27,13 @@ include-method = "POST"
 # KITS upgrade with this check enabled.
 #
 # Not emulated: upstream found nobody when searching by any organisation vendor or trader number
-# tried (33 vendor and 6 trader numbers, read from the details of 10 organisations linked to the
-# test person and 88 found by a name search, which may overlap), so how VENDOR_NUMBER and
-# TRADER_NUMBER searches match couldn't be confirmed. The mock returns the people of organisations
-# whose vendor or trader number starts with the phrase.
+# tried (all 95 distinct vendor and 6 trader numbers read from the details of 10 organisations
+# linked to the test person and 88 found by a name search, which may overlap; also the first 6
+# characters of the 26 longer vendor numbers, and each trader number as a vendor number). In this
+# repo's OAS files, the DAL and the Bruno collections, vendor and trader numbers are only fields of
+# an organisation, and the test person is linked to the organisations 8 of those vendor numbers came
+# from, so how VENDOR_NUMBER and TRADER_NUMBER searches match couldn't be confirmed. The mock returns the people of organisations whose vendor or trader
+# number starts with the phrase.
 [operations.checks.negative_data_rejection]
 enabled = false
 

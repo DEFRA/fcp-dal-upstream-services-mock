@@ -164,6 +164,36 @@ describe('POST /person/search', () => {
     expect(names).toEqual(names.toSorted())
   })
 
+  it('should sort people with the same full name by id', async () => {
+    // arrange / act
+    const { result } = await search({
+      searchFieldType: 'CUSTOMER_NAME',
+      primarySearchPhrase: 'Control',
+      secondarySearchPhrase: 'Clean'
+    })
+
+    // assert
+    const ids = result._data.map(({ id }) => id)
+    expect(new Set(result._data.map(({ fullName }) => fullName)).size).toBe(1)
+    expect(ids.length).toBeGreaterThan(1)
+    expect(ids).toEqual(ids.toSorted((a, b) => a - b))
+  })
+
+  it('should return an empty string for a person without an email address', async () => {
+    // arrange
+    const personWithoutEmail = '9610000085'
+
+    // act
+    const { result } = await search({
+      searchFieldType: 'CUSTOMER_REFERENCE',
+      primarySearchPhrase: personWithoutEmail
+    })
+
+    // assert
+    expect(result._data).toHaveLength(1)
+    expect(result._data[0].email).toBe('')
+  })
+
   describe('paging', () => {
     it.each([
       ['no offset or limit', {}, 0, 20],
