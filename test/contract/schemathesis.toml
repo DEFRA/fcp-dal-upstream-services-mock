@@ -86,6 +86,26 @@ enabled = false
 
 
 # ======================= START OF =======================
+# ================== Land centroids ======================
+
+# Skip entirely: the upstream centroids API isn't open yet, so every request 403s.
+# Remove these once access is granted.
+# NOTE: use include-name, not include-path + include-method: with `enabled = false` each
+# filter disables on its own, so include-method = "GET" would disable every GET operation.
+[[operations]]
+include-name = "GET /lms/organisation/{organisationId}/centroids"
+enabled = false
+
+[[operations]]
+include-name = "GET /lms/organisation/{organisationId}/centroids/groups"
+enabled = false
+
+# ======================= END OF =======================
+# ================== Land centroids ====================
+
+
+
+# ======================= START OF =======================
 # ==================== Person update =====================
 
 [[operations]]
