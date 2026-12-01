@@ -33,9 +33,14 @@ include-method = "POST"
 # characters of the 26 longer vendor numbers, and each trader number as a vendor number). In this
 # repo's OAS files, the DAL and the Bruno collections, vendor and trader numbers are only fields of
 # an organisation, and the test person is linked to the organisations 8 of those vendor numbers came
-# from, so how VENDOR_NUMBER and TRADER_NUMBER searches match couldn't be confirmed. The mock returns the people of organisations whose vendor or trader
-# number starts with the phrase.
+# from, so how VENDOR_NUMBER and TRADER_NUMBER searches match couldn't be confirmed. The mock
+# returns the people of organisations whose vendor or trader number starts with the phrase.
 [operations.checks.negative_data_rejection]
+enabled = false
+
+# Some request examples are ones upstream rejects, which schemathesis sends as valid data.
+# Replaced by person_search_examples in hooks.py, which expects their exact responses.
+[operations.checks.positive_data_acceptance]
 enabled = false
 
 # ======================= END OF =======================

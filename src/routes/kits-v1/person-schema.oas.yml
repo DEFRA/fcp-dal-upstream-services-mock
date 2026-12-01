@@ -405,6 +405,65 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/SearchRequestBody'
+            # shaped like the dal's requests: its crn lookup asks for 1 result, and other searches for
+            # its default page size of 100; the crn example also has the secondarySearchPhrase bruno sends
+            examples:
+              crn:
+                summary: 'A CRN, as the DAL looks up a person (200)'
+                value:
+                  searchFieldType: 'CUSTOMER_REFERENCE'
+                  primarySearchPhrase: '9111111100'
+                  secondarySearchPhrase: null
+                  offset: 0
+                  limit: 1
+              personalIdentifier:
+                summary: 'A personal identifier (200)'
+                value:
+                  searchFieldType: 'PERSONAL_IDENTIFIER'
+                  primarySearchPhrase: '910000001' # sfd-id-check: allow - personal identifier
+                  offset: 0
+                  limit: 100
+              surname:
+                summary: 'The start of a surname (200)'
+                value:
+                  searchFieldType: 'CUSTOMER_NAME'
+                  primarySearchPhrase: 'Smith'
+                  offset: 0
+                  limit: 100
+              postcode:
+                summary: 'A postcode (200)'
+                value:
+                  searchFieldType: 'CUSTOMER_POSTCODE'
+                  primarySearchPhrase: 'AB12 3CD'
+                  offset: 0
+                  limit: 100
+              vendorNumber:
+                summary: 'A vendor number (200)'
+                value:
+                  searchFieldType: 'VENDOR_NUMBER'
+                  primarySearchPhrase: '123456'
+                  offset: 0
+                  limit: 100
+              traderNumber:
+                summary: 'A trader number (200)'
+                value:
+                  searchFieldType: 'TRADER_NUMBER'
+                  primarySearchPhrase: '654321'
+                  offset: 0
+                  limit: 100
+              crnTooShort:
+                summary: 'A CRN that is too short (400 "HTTP 400 Bad Request")'
+                value:
+                  searchFieldType: 'CUSTOMER_REFERENCE'
+                  primarySearchPhrase: '12345678'
+                  offset: 0
+                  limit: 1
+              noSearchPhrase:
+                summary: 'No primarySearchPhrase (logged 500)'
+                value:
+                  searchFieldType: 'CUSTOMER_REFERENCE'
+                  offset: 0
+                  limit: 1
       responses:
         '200':
           description: >
@@ -1026,34 +1085,6 @@ components:
           required:
             - 'searchFieldType'
             - 'primarySearchPhrase'
-      # shaped like the dal's requests: its crn lookup asks for 1 result, and other searches for its
-      # default page size of 100; the crn example also has the secondarySearchPhrase bruno sends
-      examples:
-        - searchFieldType: 'CUSTOMER_REFERENCE'
-          primarySearchPhrase: '9111111100'
-          secondarySearchPhrase: null
-          offset: 0
-          limit: 1
-        - searchFieldType: 'PERSONAL_IDENTIFIER'
-          primarySearchPhrase: '910000001' # sfd-id-check: allow - personal identifier
-          offset: 0
-          limit: 100
-        - searchFieldType: 'CUSTOMER_NAME'
-          primarySearchPhrase: 'Smith'
-          offset: 0
-          limit: 100
-        - searchFieldType: 'CUSTOMER_POSTCODE'
-          primarySearchPhrase: 'AB12 3CD'
-          offset: 0
-          limit: 100
-        - searchFieldType: 'VENDOR_NUMBER'
-          primarySearchPhrase: '123456'
-          offset: 0
-          limit: 100
-        - searchFieldType: 'TRADER_NUMBER'
-          primarySearchPhrase: '654321'
-          offset: 0
-          limit: 100
     LockPersonRequestBody:
       type: object
       examples:

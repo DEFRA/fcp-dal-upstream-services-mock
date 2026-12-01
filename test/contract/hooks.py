@@ -129,30 +129,82 @@ def search_result_mismatch(search_field_type, phrase, page, results):
   return None
 
 
+# the shortest primarySearchPhrase upstream accepts for each searchFieldType
+SEARCH_PHRASE_MIN_LENGTHS = {
+  "CUSTOMER_REFERENCE": 10,
+  "PERSONAL_IDENTIFIER": 9,
+  "CUSTOMER_NAME": 1,
+  "CUSTOMER_POSTCODE": 5,
+  "VENDOR_NUMBER": 6,
+  "TRADER_NUMBER": 6,
+}
+
+UNABLE_TO_PROCESS_JSON = (400, "Unable to process JSON")
+LOGGED_ERROR = (500, "There was an error processing your request. It has been logged")
+BAD_REQUEST = (400, "HTTP 400 Bad Request")
+
+
+def phrase_text(phrase):
+  """A phrase as upstream reads it, as text."""
+  return str(phrase).lower() if isinstance(phrase, bool) else str(phrase)
+
+
+def expected_search_response(body):
+  """The status and message upstream gives a search request example, in the order it checks."""
+  if not isinstance(body, dict):
+    return UNABLE_TO_PROCESS_JSON
+
+  search_field_type = body.get("searchFieldType")
+  phrase = body.get("primarySearchPhrase")
+  if search_field_type is not None and (
+      not isinstance(search_field_type, str)
+      or search_field_type.strip().upper() not in SEARCH_PHRASE_MIN_LENGTHS
+  ):
+    return UNABLE_TO_PROCESS_JSON
+  if any(isinstance(value, (dict, list)) for value in (phrase, body.get("secondarySearchPhrase"))):
+    return UNABLE_TO_PROCESS_JSON
+
+  if search_field_type is None or phrase is None:
+    return LOGGED_ERROR
+
+  if len(phrase_text(phrase)) < SEARCH_PHRASE_MIN_LENGTHS[search_field_type.strip().upper()]:
+    return BAD_REQUEST
+
+  return (200, None)
+
+
 @schemathesis.check
 def person_search_examples(ctx, response, case):
-  """Against upstream, expect a 200 for every search example, and results that match each search
-  value the run was given."""
+  """Expect the exact response upstream gives each search request example, and, against upstream,
+  results that match each search value the run was given."""
   if case.method.upper() != "POST" or case.operation.path != "/person/search":
     return True
 
-  # only set for runs against upstream
-  if "PERSON_SEARCH_EXPECTED" not in os.environ:
+  if case.meta is None or not case.meta.generation.mode.is_positive:
     return True
 
-  # only the request examples carry the values exactly as given
-  if case.meta is None or case.meta.phase.name != "examples":
-    return True
+  body = case.body
+  search_field_type = str(body.get("searchFieldType", "")).strip().upper() if isinstance(body, dict) else ""
+  status, message = expected_search_response(body)
 
-  body = case.body if isinstance(case.body, dict) else {}
-  search_field_type = str(body.get("searchFieldType", "")).strip().upper()
+  # generated cases follow the request schema, so only the request examples upstream rejects are
+  # expected to be rejected, in whichever phase they're sent. the values of valid examples are only
+  # exactly as given in the examples phase
+  if status == 200 and case.meta.phase.name != "examples":
+    return checks.positive_data_acceptance(ctx, response, case)
 
-  if response.status_code != 200:
+  if response.status_code != status:
     raise AssertionError(
-      f"Expected a 200 for a {search_field_type} search example, got a {response.status_code}"
+      f"Expected a {status} for a {search_field_type} search example, got a {response.status_code}"
     )
 
-  phrase = str(body.get("primarySearchPhrase"))
+  if message is not None:
+    actual = str(response.json().get("message"))
+    if not actual.startswith(message):
+      raise AssertionError(f"Expected the message {message!r}, got {actual!r}")
+    return None
+
+  phrase = phrase_text(body.get("primarySearchPhrase"))
   if phrase not in expected_search_phrases(search_field_type):
     return None
 
