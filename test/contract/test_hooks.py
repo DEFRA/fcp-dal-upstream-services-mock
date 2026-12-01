@@ -3,7 +3,7 @@ import os
 import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
-from hooks import person_search_finds_expected, person_update_data_acceptance
+from hooks import person_search_examples, person_update_data_acceptance
 
 class PersonUpdateDataAcceptanceTest(unittest.TestCase):
   NOW = 1700000000000
@@ -207,8 +207,9 @@ class PersonUpdateDataAcceptanceTest(unittest.TestCase):
     self.builtin_check.assert_called_once_with(self.ctx, self.response, self.case)
 
 
-class PersonSearchFindsExpectedTest(unittest.TestCase):
+class PersonSearchExamplesTest(unittest.TestCase):
   CRN = "9500001000"
+  PERSONAL_ID = "812345678"
 
   def setUp(self):
     self.ctx = Mock()
@@ -219,63 +220,107 @@ class PersonSearchFindsExpectedTest(unittest.TestCase):
       body={"searchFieldType": "CUSTOMER_REFERENCE", "primarySearchPhrase": self.CRN},
     )
     self.response = Mock(status_code=200)
-    self.response.json.return_value = {"_page": {"totalElements": 1}}
+    self.respond_with([{"customerReference": self.CRN}])
     self.enterContext(patch.dict("hooks.os.environ", clear=True))
-    os.environ["PERSON_SEARCH_EXPECTED"] = json.dumps(
-      {"CUSTOMER_REFERENCE": [self.CRN], "CUSTOMER_NAME": []}
-    )
+    os.environ["PERSON_SEARCH_EXPECTED"] = json.dumps({
+      "CUSTOMER_REFERENCE": [self.CRN],
+      "PERSONAL_IDENTIFIER": [self.PERSONAL_ID],
+      "CUSTOMER_NAME": ["Smi"],
+      "CUSTOMER_POSTCODE": ["TE1 2ST"],
+    })
 
-  def check(self):
-    return person_search_finds_expected(self.ctx, self.response, self.case)
+  def respond_with(self, results, total=None):
+    self.response.json.return_value = {
+      "_data": results,
+      "_page": {"totalElements": len(results) if total is None else total},
+    }
 
-  def test_expected_values_that_find_someone_pass(self):
-    for search_field_type in ("CUSTOMER_REFERENCE", " customer_reference "):
+  def search(self, search_field_type, phrase):
+    self.case.body = {"searchFieldType": search_field_type, "primarySearchPhrase": phrase}
+
+  def check(self, case=None):
+    return person_search_examples(self.ctx, self.response, case or self.case)
+
+  def test_matching_results_pass(self):
+    for search_field_type, phrase, results in (
+        (" customer_reference ", self.CRN, [{"customerReference": self.CRN}]),
+        ("PERSONAL_IDENTIFIER", self.PERSONAL_ID, [{"personalIdentifiers": ["x", self.PERSONAL_ID]}]),
+        ("CUSTOMER_NAME", "Smi", [{"fullName": "A Smith"}, {"fullName": "B SMITHSON"}]),
+        ("CUSTOMER_POSTCODE", "TE1 2ST", [{"primaryAddress": {"postalCode": "te12st"}}]),
+    ):
       with self.subTest(search_field_type=search_field_type):
         # arrange
-        self.case.body = {**self.case.body, "searchFieldType": search_field_type}
+        self.search(search_field_type, phrase)
+        self.respond_with(results)
 
         # act / assert
         self.assertIsNone(self.check())
 
-  def test_expected_values_must_find_someone(self):
-    # arrange
-    self.response.json.return_value = {"_page": {"totalElements": 0}}
-
-    # act / assert
-    with self.assertRaisesRegex(AssertionError, "to find someone"):
-      self.check()
-
-  def test_expected_values_must_get_a_200(self):
-    for status in (400, 404, 500):
-      with self.subTest(status=status):
+  def test_results_must_match_the_value_searched_for(self):
+    for search_field_type, phrase, results in (
+        ("CUSTOMER_REFERENCE", self.CRN, []),
+        ("CUSTOMER_REFERENCE", self.CRN, [{"customerReference": "9500002000"}]),
+        ("CUSTOMER_REFERENCE", self.CRN, [{"customerReference": self.CRN}, {"customerReference": self.CRN}]),
+        ("PERSONAL_IDENTIFIER", self.PERSONAL_ID, [{"personalIdentifiers": ["x"]}]),
+        ("CUSTOMER_NAME", "Smi", []),
+        ("CUSTOMER_NAME", "Smi", [{"fullName": "A Smith"}, {"fullName": "B Jones"}]),
+        ("CUSTOMER_POSTCODE", "TE1 2ST", []),
+        ("CUSTOMER_POSTCODE", "TE1 2ST", [{"primaryAddress": {"postalCode": "TE1 2SU"}}]),
+        ("CUSTOMER_POSTCODE", "TE1 2ST", [{"primaryAddress": None}]),
+    ):
+      with self.subTest(search_field_type=search_field_type, results=results):
         # arrange
-        self.response.status_code = status
+        self.search(search_field_type, phrase)
+        self.respond_with(results)
 
         # act / assert
-        with self.assertRaisesRegex(AssertionError, f"Expected a 200 .* got a {status}"):
+        with self.assertRaisesRegex(AssertionError, "Expected"):
           self.check()
 
+  def test_every_example_must_get_a_200(self):
+    for body in (
+        {"searchFieldType": "CUSTOMER_REFERENCE", "primarySearchPhrase": self.CRN},
+        {"searchFieldType": "VENDOR_NUMBER", "primarySearchPhrase": "123456"},
+        {"searchFieldType": "CUSTOMER_NAME", "primarySearchPhrase": "made up"},
+    ):
+      for status in (400, 404, 500):
+        with self.subTest(body=body, status=status):
+          # arrange
+          self.case.body = body
+          self.response.status_code = status
+
+          # act / assert
+          with self.assertRaisesRegex(AssertionError, f"Expected a 200 .* got a {status}"):
+            self.check()
+
+  def test_values_not_given_only_need_a_200(self):
+    # arrange
+    self.search("VENDOR_NUMBER", "123456")
+    self.respond_with([])
+
+    # act / assert
+    self.assertIsNone(self.check())
+
   def test_other_cases_are_ignored(self):
+    self.respond_with([])
+    self.response.status_code = 500
     for name, change in (
-        ("another phrase", {"body": {"searchFieldType": "CUSTOMER_REFERENCE", "primarySearchPhrase": "9999999999"}}),
-        ("a type without expected values", {"body": {"searchFieldType": "CUSTOMER_NAME", "primarySearchPhrase": self.CRN}}),
-        ("a body that isn't an object", {"body": []}),
         ("a fuzzed case", {"meta": SimpleNamespace(phase=SimpleNamespace(name="fuzzing"))}),
         ("missing metadata", {"meta": None}),
         ("another operation", {"operation": SimpleNamespace(path="/organisation/search")}),
+        ("another method", {"method": "GET"}),
     ):
       with self.subTest(name=name):
         # arrange
         case = SimpleNamespace(**{**vars(self.case), **change})
-        self.response.json.return_value = {"_page": {"totalElements": 0}}
 
         # act / assert
-        self.assertIs(person_search_finds_expected(self.ctx, self.response, case), True)
+        self.assertIs(self.check(case), True)
 
-  def test_nothing_is_expected_without_the_environment_variable(self):
+  def test_nothing_is_checked_outside_runs_against_upstream(self):
     # arrange
     del os.environ["PERSON_SEARCH_EXPECTED"]
-    self.response.json.return_value = {"_page": {"totalElements": 0}}
+    self.response.status_code = 500
 
     # act / assert
     self.assertIs(self.check(), True)

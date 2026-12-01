@@ -133,11 +133,12 @@ the standard check in other cases.
 
 This preserves the generated test data and existing test phases.
 
-The `person_search_finds_expected` check applies to the `POST /person/search` request examples. Against KITS, each
-`CONTRACT_PERSON_SEARCH_*` value you set (each CRN, the personal identifier, the surname and the postcode) is put in the
-example for its `searchFieldType`, and the check expects a 200 that finds at least one person. The default values are
-made up, so they're only checked like any other example. The vendor and trader number examples are sent unchanged, as
-no value is known to match upstream (see [schemathesis.toml](./schemathesis.toml)).
+The `person_search_examples` check applies to the `POST /person/search` request examples when checking KITS. Every
+example must get a 200. Each `CONTRACT_PERSON_SEARCH_*` value you set (each CRN, the personal identifier, the surname and
+the postcode) is put in the example for its `searchFieldType`, and its results must match it: one person with that CRN
+or personal identifier, and only people with that postcode, or whose full name contains that surname. The default values
+are made up, so they only need the 200. The vendor and trader number examples are sent unchanged, as no value is known
+to match upstream (see [schemathesis.toml](./schemathesis.toml)).
 
 Unit tests for the custom checks are defined in [test_hooks.py](./test_hooks.py) and run automatically before the local
 mock contract tests.

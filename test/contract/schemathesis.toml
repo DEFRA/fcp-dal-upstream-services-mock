@@ -23,7 +23,8 @@ include-method = "POST"
 
 # Skip: upstream accepts requests the schema rejects. It reads a number or boolean phrase as text,
 # so e.g. a decimal phrase, or false as a postcode, is searched for rather than rejected; it treats
-# a limit over 100 as the default of 20; and it truncates a decimal offset or limit. Checked against
+# a limit over 100 as the default of 20; it truncates a decimal offset or limit; and it treats a
+# negative offset that rounds to page 0 (e.g. -1 with a limit of 20) as page 0. Checked against
 # KITS upgrade with this check enabled.
 #
 # Not emulated: upstream found nobody when searching by any organisation vendor or trader number

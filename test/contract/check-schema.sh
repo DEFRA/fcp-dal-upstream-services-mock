@@ -99,8 +99,8 @@ usage() {
 : "${CONTRACT_PERSON_IDS:=9500001,9500002,9500003}"
 # a personId that doesn't exist upstream, checked before it is used
 : "${CONTRACT_MISSING_PERSON_ID:=99999999}"
-# the person search values the caller set, which upstream must find someone for (the defaults
-# below are made up, so they are only checked for a 200)
+# the person search values the caller set, which upstream must find matching people for (the
+# defaults below are made up, so they are only checked for a 200)
 PERSON_SEARCH_EXPECTED=$( jq -cn \
   --arg crns "${CONTRACT_PERSON_SEARCH_CRNS-}" \
   --arg personal_id "${CONTRACT_PERSON_SEARCH_PERSONAL_ID-}" \
@@ -338,7 +338,8 @@ del(.paths["/person/{personId}/deactivate"], .paths["/person/create"]) |
   map(select(.searchFieldType == "CUSTOMER_POSTCODE").primarySearchPhrase = strenv(CONTRACT_PERSON_SEARCH_POSTCODE))
 ) |
 .components.schemas.SearchRequestBody.examples += (
-  env(PERSON_SEARCH_CRNS)[1:] | map({"searchFieldType": "CUSTOMER_REFERENCE", "primarySearchPhrase": .})
+  env(PERSON_SEARCH_CRNS)[1:] |
+    map({"searchFieldType": "CUSTOMER_REFERENCE", "primarySearchPhrase": ., "secondarySearchPhrase": null, "offset": 0, "limit": 1})
 )'
     # the vendor and trader number examples are sent as they are: upstream found nobody for any
     # organisation's vendor or trader number tried, so there is no value known to match (see

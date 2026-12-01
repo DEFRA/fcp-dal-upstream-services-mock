@@ -96,7 +96,7 @@ def person_update_data_acceptance(ctx, response, case):
 
 
 def expected_search_phrases(search_field_type):
-  """The phrases the run expects upstream to find someone for, by searchFieldType."""
+  """The phrases the run expects upstream to find matching people for, by searchFieldType."""
   try:
     expected = json.loads(os.environ.get("PERSON_SEARCH_EXPECTED") or "{}")
   except ValueError:
@@ -104,30 +104,61 @@ def expected_search_phrases(search_field_type):
   return expected.get(search_field_type, []) if isinstance(expected, dict) else []
 
 
+def normalise_postcode(postcode):
+  return "".join(str(postcode or "").split()).upper()
+
+
+def search_result_mismatch(search_field_type, phrase, page, results):
+  """Why the results of a search for a given value don't match it, or None if they do."""
+  total = page["totalElements"]
+  if search_field_type == "CUSTOMER_REFERENCE":
+    if total != 1 or results[0].get("customerReference") != phrase:
+      return f"Expected the one person with that CRN, got {total} results"
+  elif search_field_type == "PERSONAL_IDENTIFIER":
+    if total != 1 or phrase not in (results[0].get("personalIdentifiers") or []):
+      return f"Expected the one person with that personal identifier, got {total} results"
+  elif search_field_type == "CUSTOMER_POSTCODE":
+    if total < 1 or any(
+        normalise_postcode((r.get("primaryAddress") or {}).get("postalCode")) != normalise_postcode(phrase)
+        for r in results
+    ):
+      return "Expected people with that postcode, and nobody else"
+  elif search_field_type == "CUSTOMER_NAME":
+    if total < 1 or any(phrase.lower() not in str(r.get("fullName")).lower() for r in results):
+      return "Expected people with that surname, and nobody else"
+  return None
+
+
 @schemathesis.check
-def person_search_finds_expected(ctx, response, case):
-  """Check that upstream finds someone for each search value the run was given."""
+def person_search_examples(ctx, response, case):
+  """Against upstream, expect a 200 for every search example, and results that match each search
+  value the run was given."""
   if case.method.upper() != "POST" or case.operation.path != "/person/search":
+    return True
+
+  # only set for runs against upstream
+  if "PERSON_SEARCH_EXPECTED" not in os.environ:
     return True
 
   # only the request examples carry the values exactly as given
   if case.meta is None or case.meta.phase.name != "examples":
     return True
 
-  body = case.body
-  if not isinstance(body, dict) or not isinstance(body.get("searchFieldType"), str):
-    return True
-
-  search_field_type = body["searchFieldType"].strip().upper()
-  if str(body.get("primarySearchPhrase")) not in expected_search_phrases(search_field_type):
-    return True
+  body = case.body if isinstance(case.body, dict) else {}
+  search_field_type = str(body.get("searchFieldType", "")).strip().upper()
 
   if response.status_code != 200:
     raise AssertionError(
-      f"Expected a 200 for a {search_field_type} search, got a {response.status_code}"
+      f"Expected a 200 for a {search_field_type} search example, got a {response.status_code}"
     )
 
-  if response.json()["_page"]["totalElements"] < 1:
-    raise AssertionError(f"Expected a {search_field_type} search to find someone")
+  phrase = str(body.get("primarySearchPhrase"))
+  if phrase not in expected_search_phrases(search_field_type):
+    return None
+
+  data = response.json()
+  mismatch = search_result_mismatch(search_field_type, phrase, data["_page"], data["_data"])
+  if mismatch:
+    raise AssertionError(f"{mismatch} for a {search_field_type} search")
 
   return None

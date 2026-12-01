@@ -427,9 +427,10 @@ paths:
         '400':
           description: >
             "Unable to process JSON" for broken JSON, a body that isn't an object, an unknown or empty
-            `searchFieldType`, an object or array search phrase, or an `offset` or `limit` that isn't an
-            int32 (checked first); otherwise "HTTP 400 Bad Request" for a `primarySearchPhrase` shorter
-            than the minimum length for the `searchFieldType`.
+            `searchFieldType`, an object or array search phrase, or an `offset` or `limit` that can't be
+            read as an int32 (a boolean, a string that isn't a whole number, or a value out of range; a
+            decimal number is rounded down) (checked first); otherwise "HTTP 400 Bad Request" for a
+            `primarySearchPhrase` shorter than the minimum length for the `searchFieldType`.
           $ref: '#/components/responses/BadRequest'
         '415':
           description: 'The content-type is missing or is not application/json.'
@@ -912,7 +913,8 @@ components:
             returns 0 or more results.
           - `VENDOR_NUMBER` - at least the first 6 characters of the vendor number; returns 0 or more results.
           - `TRADER_NUMBER` - at least the first 6 characters of the trader number; returns 0 or more results.
-        Results are sorted by `fullName`, comparing characters exactly (so capitals first).
+        Results are sorted by `fullName`, comparing characters exactly (so capitals first), then by
+        `id` (or `customerReference`, which gave the same order for every tie seen upstream).
       properties:
         secondarySearchPhrase:
           type: [string, number, boolean, 'null']
@@ -1024,19 +1026,34 @@ components:
           required:
             - 'searchFieldType'
             - 'primarySearchPhrase'
+      # shaped like the dal's requests: its crn lookup asks for 1 result, and other searches for its
+      # default page size of 100; the crn example also has the secondarySearchPhrase bruno sends
       examples:
         - searchFieldType: 'CUSTOMER_REFERENCE'
           primarySearchPhrase: '9111111100'
+          secondarySearchPhrase: null
+          offset: 0
+          limit: 1
         - searchFieldType: 'PERSONAL_IDENTIFIER'
           primarySearchPhrase: '910000001' # sfd-id-check: allow - personal identifier
+          offset: 0
+          limit: 100
         - searchFieldType: 'CUSTOMER_NAME'
           primarySearchPhrase: 'Smith'
+          offset: 0
+          limit: 100
         - searchFieldType: 'CUSTOMER_POSTCODE'
           primarySearchPhrase: 'AB12 3CD'
+          offset: 0
+          limit: 100
         - searchFieldType: 'VENDOR_NUMBER'
           primarySearchPhrase: '123456'
+          offset: 0
+          limit: 100
         - searchFieldType: 'TRADER_NUMBER'
           primarySearchPhrase: '654321'
+          offset: 0
+          limit: 100
     LockPersonRequestBody:
       type: object
       examples:
