@@ -406,10 +406,10 @@ describe('Land routes', () => {
     describe('filtered by bounding box', () => {
       // Org 111111111's parcels (EPSG:27700): (sfd-id-check: allow - organisation ID)
       //   7386091 (SS7607): extent 276904.2544,107612.2316,276990.727,107722.9364,
-      //                     centroid 276943.6521,107664.604
+      //                     centroid 276943.65211583,107664.60404151
       //   7386092 (NY9487): extent 394484.5423,587603.2187,394836.9174,588310.873,
-      //                     centroid 394642.22426337743,587938.2279206838
-      const CENTROID_X = '276943.6521'
+      //                     centroid 394642.22426338,587938.22792068
+      const CENTROID_X = '276943.65211583'
       const parcelIdsForBbox = async (bbox, query = '') => {
         const { result, statusCode } = await server.inject({
           method: 'GET',
@@ -561,9 +561,9 @@ describe('Land routes', () => {
       return result
     }
 
-    // Each parcel's centroid, which is rounded to 4 decimal places
-    const ss7607 = [276943.6521, 107664.604]
-    const ny9487 = [394642.2243, 587938.2279]
+    // Each parcel's centroid, which is rounded to 8 decimal places
+    const ss7607 = [276943.65211583, 107664.60404151]
+    const ny9487 = [394642.22426338, 587938.22792068]
     const groupFeature = (groupId, coordinates, featureCount) => ({
       groupId,
       type: 'Feature',
@@ -715,16 +715,16 @@ describe('Land routes', () => {
           .responses[200].content['application/json'].schema
       )
       expect(result).toEqual([
-        { x: 276943.6521, y: 107664.604 },
-        { x: 394642.2243, y: 587938.2279 }
+        { x: 276943.65211583, y: 107664.60404151 },
+        { x: 394642.22426338, y: 587938.22792068 }
       ])
     })
 
     test.each([
-      ['SS', [{ x: 276943.6521, y: 107664.604 }]],
-      ['SS76', [{ x: 276943.6521, y: 107664.604 }]],
-      ['SS7607', [{ x: 276943.6521, y: 107664.604 }]],
-      ['NY94', [{ x: 394642.2243, y: 587938.2279 }]],
+      ['SS', [{ x: 276943.65211583, y: 107664.60404151 }]],
+      ['SS76', [{ x: 276943.65211583, y: 107664.60404151 }]],
+      ['SS7607', [{ x: 276943.65211583, y: 107664.60404151 }]],
+      ['NY94', [{ x: 394642.22426338, y: 587938.22792068 }]],
       ['SS70', []]
     ])(
       'should return only the centroids of parcels whose sheetId starts with %s',

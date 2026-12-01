@@ -141,12 +141,12 @@ describe('pointOnSurface', () => {
     ])
   })
 
-  test('should round the point to 4 decimal places', () => {
+  test('should round the point to 8 decimal places', () => {
     const geometry = {
       type: 'Polygon',
       coordinates: [square(0, 0, 1 / 3)]
     }
-    expect(pointOnSurface(geometry)).toEqual([0.1667, 0.1667])
+    expect(pointOnSurface(geometry)).toEqual([0.16666667, 0.16666667])
   })
 })
 

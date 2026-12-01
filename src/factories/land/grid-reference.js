@@ -193,7 +193,14 @@ const polygonPointOnSurface = (rings) => {
 // Geometries are shared between parcels (and orgs), so cache each one's point
 const pointCache = new WeakMap()
 
-const roundTo4dp = (value) => Math.round(value * 10_000) / 10_000
+/**
+ * Rounds a coordinate to 8 decimal places, as upstream's /centroids and /centroids/groups
+ * return them.
+ * @param {number} value - Coordinate in metres
+ * @returns {number} The coordinate rounded to 8 decimal places
+ */
+export const roundTo8dp = (value) =>
+  Math.round(value * 100_000_000) / 100_000_000
 
 /**
  * Checks whether a value is a GeoJSON position: an array whose first two items are numbers
@@ -244,7 +251,7 @@ const polygonsOf = (geometry) => {
 
 /**
  * Finds a point guaranteed to lie inside a Polygon or MultiPolygon (inside its largest
- * polygon, for a MultiPolygon). It's rounded to 4 decimal places (0.1 mm), as /centroids
+ * polygon, for a MultiPolygon). It's rounded to 8 decimal places, as upstream's /centroids
  * returns it, so the sheetId, parcelId, /centroids and the bbox filter all use the same point.
  * @param {{type: string, coordinates: Array}} [geometry] - GeoJSON Polygon or MultiPolygon
  * @returns {number[]|null} The point as [easting, northing], or null if there's no geometry,
@@ -262,7 +269,7 @@ export const pointOnSurface = (geometry) => {
     )
     pointCache.set(
       geometry,
-      largest ? polygonPointOnSurface(largest).map(roundTo4dp) : null
+      largest ? polygonPointOnSurface(largest).map(roundTo8dp) : null
     )
   }
   return pointCache.get(geometry)

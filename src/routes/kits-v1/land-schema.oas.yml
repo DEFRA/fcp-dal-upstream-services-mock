@@ -248,7 +248,7 @@ paths:
         response doesn't say which parcel each point belongs to.
 
         The mock returns a point guaranteed to lie inside each parcel (so always within the
-        parcel's own sheet), in British National Grid (EPSG:27700) metres, rounded to 4 decimal
+        parcel's own sheet), in British National Grid (EPSG:27700) metres, rounded to 8 decimal
         places, in the same order as `/geometries`. It's the parcel's centroid when that's
         inside the parcel; otherwise (e.g. an L-shape) it's the middle of the widest inside
         span of a horizontal line through the centroid. For a MultiPolygon parcel it's a point
@@ -301,7 +301,7 @@ paths:
         sheetId, as for the `group` filter on `/geometries` and `/centroids`.
 
         The mock's point is the average of the group's parcel centroids (the points
-        `/centroids` returns, already rounded to 4 decimal places), in British National Grid
+        `/centroids` returns, already rounded to 8 decimal places), in British National Grid
         (EPSG:27700) metres, rounded to 8 decimal places. Groups are sorted by `groupId`.
         Parcels with no geometry aren't counted.
       parameters:
