@@ -283,6 +283,23 @@ class PersonSearchExamplesTest(unittest.TestCase):
         with self.assertRaisesRegex(AssertionError, "Expected"):
           self.check()
 
+  def test_organisation_search_types_must_find_nobody(self):
+    for search_field_type, phrase in (("SBI", "850000001"), ("BUSINESS_NAME", "Farm"), (" business_postcode ", "TE1 2ST")):
+      with self.subTest(search_field_type=search_field_type):
+        # arrange
+        self.search(search_field_type, phrase)
+        self.respond_with([])
+
+        # act / assert
+        self.assertIsNone(self.check())
+
+        # arrange
+        self.respond_with([{"id": 1}])
+
+        # act / assert
+        with self.assertRaisesRegex(AssertionError, "Expected nobody"):
+          self.check()
+
   def test_valid_examples_must_get_a_200(self):
     for body in (
         {"searchFieldType": "CUSTOMER_REFERENCE", "primarySearchPhrase": self.CRN},
@@ -310,6 +327,9 @@ class PersonSearchExamplesTest(unittest.TestCase):
         ({"primarySearchPhrase": self.CRN}, 500, "There was an error processing your request. It has been logged (ID 1)."),
         ({"searchFieldType": "CUSTOMER_REFERENCE", "primarySearchPhrase": "12345678"}, 400, "HTTP 400 Bad Request"),
         ({"searchFieldType": "CUSTOMER_REFERENCE", "primarySearchPhrase": True}, 400, "HTTP 400 Bad Request"),
+        ({"searchFieldType": "SBI", "primarySearchPhrase": "85000000"}, 400, "HTTP 400 Bad Request"),
+        ({"searchFieldType": "BUSINESS_NAME", "primarySearchPhrase": "a"}, 400, "HTTP 400 Bad Request"),
+        ({"searchFieldType": "BUSINESS_POSTCODE", "primarySearchPhrase": True}, 400, "HTTP 400 Bad Request"),
     ):
       with self.subTest(body=body):
         # arrange

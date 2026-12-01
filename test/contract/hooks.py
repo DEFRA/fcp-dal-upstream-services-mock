@@ -137,7 +137,13 @@ SEARCH_PHRASE_MIN_LENGTHS = {
   "CUSTOMER_POSTCODE": 5,
   "VENDOR_NUMBER": 6,
   "TRADER_NUMBER": 6,
+  # the organisation search's types, which upstream accepts with that search's lengths, but finds
+  # nobody by
+  "SBI": 9,
+  "BUSINESS_NAME": 2,
+  "BUSINESS_POSTCODE": 5,
 }
+ORG_SEARCH_FIELD_TYPES = {"SBI", "BUSINESS_NAME", "BUSINESS_POSTCODE"}
 
 UNABLE_TO_PROCESS_JSON = (400, "Unable to process JSON")
 LOGGED_ERROR = (500, "There was an error processing your request. It has been logged")
@@ -204,11 +210,16 @@ def person_search_examples(ctx, response, case):
       raise AssertionError(f"Expected the message {message!r}, got {actual!r}")
     return None
 
+  data = response.json()
+  if search_field_type in ORG_SEARCH_FIELD_TYPES:
+    if data["_page"]["totalElements"] != 0:
+      raise AssertionError(f"Expected nobody for a {search_field_type} search, got {data['_page']['totalElements']}")
+    return None
+
   phrase = phrase_text(body.get("primarySearchPhrase"))
   if phrase not in expected_search_phrases(search_field_type):
     return None
 
-  data = response.json()
   mismatch = search_result_mismatch(search_field_type, phrase, data["_page"], data["_data"])
   if mismatch:
     raise AssertionError(f"{mismatch} for a {search_field_type} search")

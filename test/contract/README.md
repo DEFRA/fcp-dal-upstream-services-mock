@@ -135,7 +135,9 @@ This preserves the generated test data and existing test phases.
 
 The `person_search_examples` check replaces the standard `positive_data_acceptance` check for `POST /person/search`. It
 expects the exact response upstream gives each request example: a 200 for the valid ones, a 400 "HTTP 400 Bad Request"
-for `crnTooShort` and a logged 500 for `noSearchPhrase`. It delegates to the standard check for generated cases.
+for `crnTooShort` and a logged 500 for `noSearchPhrase`. The `sbi` example must also find nobody, as upstream accepts the
+organisation search's types on the person search but finds no people by them. It delegates to the standard check for
+generated cases.
 
 Against KITS, each `CONTRACT_PERSON_SEARCH_*` value you set (each CRN, the personal identifier, the surname and the
 postcode) is put in the example for its `searchFieldType`, and its results must also match it: one person with that CRN

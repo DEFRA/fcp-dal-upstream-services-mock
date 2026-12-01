@@ -1,6 +1,13 @@
 import Hapi from '@hapi/hapi'
 import { emulateUpstreamErrors } from '../../../../../src/common/helpers/fail-action.js'
-import { staticPersonData } from '../../../../../src/factories/id-lookups.js'
+import {
+  orgIdLookup,
+  staticPersonData
+} from '../../../../../src/factories/id-lookups.js'
+import {
+  retrieveOrganisation,
+  retrieveOrganisationCustomers
+} from '../../../../../src/factories/organisation/organisation.factory.js'
 import { person } from '../../../../../src/routes/kits-v1/person.js'
 
 // expected responses are what upstream (KITS upgrade) returned for the same kinds of request
@@ -494,6 +501,93 @@ describe('POST /person/search', () => {
     // assert
     expect(statusCode).toBe(400)
     expect(result).toEqual({ code: 400, message: 'HTTP 400 Bad Request' })
+  })
+
+  describe('organisation search types', () => {
+    // an organisation with people, whose details still find nobody
+    const orgId = Object.keys(orgIdLookup).find(
+      (id) => retrieveOrganisationCustomers(id).length > 0
+    )
+
+    it.each([
+      ['SBI', (org) => org.sbi],
+      ['BUSINESS_NAME', (org) => org.name],
+      ['BUSINESS_POSTCODE', (org) => org.address.postalCode],
+      [' sbi ', (org) => `${org.sbi}`]
+    ])(
+      "should find nobody by %s, even for an organisation's own details",
+      async (searchFieldType, phraseOf) => {
+        // arrange
+        const primarySearchPhrase = phraseOf(retrieveOrganisation(orgId))
+
+        // act
+        const { statusCode, result } = await search({
+          searchFieldType,
+          primarySearchPhrase
+        })
+
+        // assert
+        expect(statusCode).toBe(200)
+        expect(result).toEqual({
+          _data: [],
+          _page: {
+            number: 0,
+            size: 20,
+            totalPages: 0,
+            numberOfElements: 0,
+            totalElements: 0
+          }
+        })
+      }
+    )
+
+    it.each([
+      ['an 8-character SBI', 'SBI', '85000000'],
+      ['a 1-character BUSINESS_NAME', 'BUSINESS_NAME', 'a'],
+      ['a 4-character numeric SBI', 'SBI', 1234],
+      ['a true BUSINESS_POSTCODE', 'BUSINESS_POSTCODE', true]
+    ])(
+      'should return a 400 for %s',
+      async (_, searchFieldType, primarySearchPhrase) => {
+        // arrange / act
+        const { statusCode, result } = await search({
+          searchFieldType,
+          primarySearchPhrase
+        })
+
+        // assert
+        expect(statusCode).toBe(400)
+        expect(result).toEqual({ code: 400, message: 'HTTP 400 Bad Request' })
+      }
+    )
+
+    it.each([
+      ['a 2-character BUSINESS_NAME', 'BUSINESS_NAME', '12'],
+      ['a false BUSINESS_POSTCODE', 'BUSINESS_POSTCODE', false],
+      ['a 40000-character SBI', 'SBI', 'x'.repeat(40000)]
+    ])('should accept %s', async (_, searchFieldType, primarySearchPhrase) => {
+      // arrange / act
+      const { statusCode } = await search({
+        searchFieldType,
+        primarySearchPhrase
+      })
+
+      // assert
+      expect(statusCode).toBe(200)
+    })
+
+    it('should return a 500 for a negative page', async () => {
+      // arrange / act
+      const { statusCode } = await search({
+        searchFieldType: 'SBI',
+        primarySearchPhrase: '850000001',
+        offset: -40,
+        limit: 20
+      })
+
+      // assert
+      expect(statusCode).toBe(500)
+    })
   })
 
   it.each([

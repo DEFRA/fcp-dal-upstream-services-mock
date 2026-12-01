@@ -451,6 +451,13 @@ paths:
                   primarySearchPhrase: '654321'
                   offset: 0
                   limit: 100
+              sbi:
+                summary: "An organisation's SBI, which finds nobody (200)"
+                value:
+                  searchFieldType: 'SBI'
+                  primarySearchPhrase: '850000001'
+                  offset: 0
+                  limit: 100
               crnTooShort:
                 summary: 'A CRN that is too short (400 "HTTP 400 Bad Request")'
                 value:
@@ -972,6 +979,8 @@ components:
             returns 0 or more results.
           - `VENDOR_NUMBER` - at least the first 6 characters of the vendor number; returns 0 or more results.
           - `TRADER_NUMBER` - at least the first 6 characters of the trader number; returns 0 or more results.
+          - `SBI`, `BUSINESS_NAME` and `BUSINESS_POSTCODE` - the organisation search's types, with that
+            search's lengths (9, 2 and 5 characters), are accepted but always return 0 results.
         Results are sorted by `fullName`, comparing characters exactly (so capitals first), then by
         `id` (or `customerReference`, which gave the same order for every tie seen upstream).
       properties:
@@ -1084,6 +1093,52 @@ components:
                   minLength: 6
                 - type: integer
                   minimum: 100000
+          required:
+            - 'searchFieldType'
+            - 'primarySearchPhrase'
+        - title: 'Search by SBI (finds nobody)'
+          properties:
+            searchFieldType:
+              type: string
+              enum:
+                - 'SBI'
+            primarySearchPhrase:
+              oneOf:
+                - type: string
+                  minLength: 9
+                - type: integer
+                  minimum: 100000000 # sfd-id-check: allow - validation minimum
+          required:
+            - 'searchFieldType'
+            - 'primarySearchPhrase'
+        - title: 'Search by business name (finds nobody)'
+          properties:
+            searchFieldType:
+              type: string
+              enum:
+                - 'BUSINESS_NAME'
+            primarySearchPhrase:
+              oneOf:
+                - type: string
+                  minLength: 2
+                - type: number
+                  minimum: 10
+                - type: boolean
+          required:
+            - 'searchFieldType'
+            - 'primarySearchPhrase'
+        - title: 'Search by business postcode (finds nobody)'
+          properties:
+            searchFieldType:
+              type: string
+              enum:
+                - 'BUSINESS_POSTCODE'
+            primarySearchPhrase:
+              oneOf:
+                - type: string
+                  minLength: 5
+                - type: integer
+                  minimum: 10000
           required:
             - 'searchFieldType'
             - 'primarySearchPhrase'

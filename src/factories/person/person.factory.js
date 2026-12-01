@@ -178,7 +178,11 @@ const personMatchers = {
   VENDOR_NUMBER: (phrase) =>
     peopleInOrgsWhere((org) => org.vendorNumber?.startsWith(phrase)),
   TRADER_NUMBER: (phrase) =>
-    peopleInOrgsWhere((org) => org.traderNumber?.startsWith(phrase))
+    peopleInOrgsWhere((org) => org.traderNumber?.startsWith(phrase)),
+  // upstream accepts the organisation search's types here, but finds nobody by them
+  SBI: () => [],
+  BUSINESS_NAME: () => [],
+  BUSINESS_POSTCODE: () => []
 }
 
 export const searchPeople = (searchFieldType, searchPhrase, secondaryPhrase) =>

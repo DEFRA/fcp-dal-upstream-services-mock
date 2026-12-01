@@ -35,6 +35,11 @@ include-method = "POST"
 # an organisation, and the test person is linked to the organisations 8 of those vendor numbers came
 # from, so how VENDOR_NUMBER and TRADER_NUMBER searches match couldn't be confirmed. The mock
 # returns the people of organisations whose vendor or trader number starts with the phrase.
+#
+# Upstream also accepts the organisation search's types (SBI, BUSINESS_NAME and BUSINESS_POSTCODE),
+# with that search's phrase lengths, but found nobody by them, even by the SBI, name and postcode of
+# an organisation the test person is linked to. The OAS and the mock do the same, and the sbi request
+# example checks it.
 [operations.checks.negative_data_rejection]
 enabled = false
 

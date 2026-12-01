@@ -29,7 +29,12 @@ const searchPhraseMinLengths = {
   CUSTOMER_NAME: 1,
   CUSTOMER_POSTCODE: 5,
   VENDOR_NUMBER: 6,
-  TRADER_NUMBER: 6
+  TRADER_NUMBER: 6,
+  // upstream also takes the organisation search's types, with that search's lengths, but finds
+  // nobody by them
+  SBI: 9,
+  BUSINESS_NAME: 2,
+  BUSINESS_POSTCODE: 5
 }
 
 const mapPersonToSearchResult = ({
@@ -298,7 +303,8 @@ const checkDigitalContactPartyId = (request) =>
 
 // the longest phrases, in utf-8 bytes, upstream can search with before it returns a 500. a name
 // search's surname and first name phrases have one byte less; vendor and trader number searches
-// have no limit (none up to 65535 bytes)
+// have no limit (none up to 65535 bytes), nor do the organisation search's types (none up to
+// 40000 bytes)
 const SEARCH_PHRASE_MAX_BYTES = 32767
 const searchPhraseMaxBytes = {
   CUSTOMER_REFERENCE: SEARCH_PHRASE_MAX_BYTES,

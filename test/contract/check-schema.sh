@@ -73,7 +73,8 @@ usage() {
   echo "  person:         CONTRACT_PERSON_IDS, CONTRACT_PERSON_SEARCH_CRNS (one search each),"
   echo "                  CONTRACT_PERSON_SEARCH_PERSONAL_ID, CONTRACT_PERSON_SEARCH_SURNAME,"
   echo "                  CONTRACT_PERSON_SEARCH_POSTCODE; each search value you set must find"
-  echo "                  someone upstream"
+  echo "                  someone upstream; the first of CONTRACT_ORG_SEARCH_SBIS is also searched"
+  echo "                  for as a person, and must find nobody"
   echo "  siti-agri:      CONTRACT_SITI_SBIS (applications and CPHs), CONTRACT_SITI_AGREEMENT_SBIS,"
   echo "                  CONTRACT_SITI_LAND_SHEETS, CONTRACT_SITI_LAND_PARCELS, CONTRACT_SITI_LAND_SBI"
   echo "  person-external: CONTRACT_SUMMARY_PERSON_ID (personId in the summary URL used to look up"
@@ -326,6 +327,9 @@ del(.paths["/organisation/{organisationId}/deactivate"], .paths["/organisation/{
     export PERSON_IDS=$( contract_list "${CONTRACT_PERSON_IDS}" )
     export PERSON_SEARCH_CRNS=$( contract_list "${CONTRACT_PERSON_SEARCH_CRNS}" string )
     export CONTRACT_PERSON_SEARCH_PERSONAL_ID CONTRACT_PERSON_SEARCH_SURNAME CONTRACT_PERSON_SEARCH_POSTCODE
+    # the sbi example searches people by an organisation's sbi, which upstream accepts but finds
+    # nobody by
+    export PERSON_SEARCH_SBI=$( contract_list "${CONTRACT_ORG_SEARCH_SBIS}" string )
     mutations='. |
 del(.paths["/person/{personId}/{email}/confirm"], .paths["/verify-email/{digitalContactPartyId}"]) |
 del(.paths["/person/{personId}/deactivate"], .paths["/person/create"]) |
@@ -336,6 +340,7 @@ del(.paths["/person/{personId}/deactivate"], .paths["/person/create"]) |
   .personalIdentifier.value.primarySearchPhrase = strenv(CONTRACT_PERSON_SEARCH_PERSONAL_ID) |
   .surname.value.primarySearchPhrase = strenv(CONTRACT_PERSON_SEARCH_SURNAME) |
   .postcode.value.primarySearchPhrase = strenv(CONTRACT_PERSON_SEARCH_POSTCODE) |
+  .sbi.value.primarySearchPhrase = env(PERSON_SEARCH_SBI)[0] |
   . as $examples | . + (
     env(PERSON_SEARCH_CRNS)[1:] | to_entries |
       map(.value as $crn | {"key": "crn" + ((.key + 2) | tostring), "value": ($examples.crn | .value.primarySearchPhrase = $crn)}) |
