@@ -14,6 +14,23 @@ const randomReference = () => ({
   parcelId: faker.string.numeric({ length: 4 })
 })
 
+/**
+ * Get an organisation's land parcels. Parcels set for the organisation in the ID lookup
+ * are returned as they are; otherwise fake parcels are made, one for each entry in
+ * `parcelOverrides`.
+ *
+ * Each fake parcel gets a different geometry from valid-geometries.json, so no two share a
+ * sheetId and parcelId. This means an organisation can have at most as many fake parcels
+ * as there are geometries in that file (currently 327, so 328 or more parcels throw).
+ *
+ * @param {number|string} orgId - The organisation's ID.
+ * @param {object[]} [parcelOverrides] - One entry per parcel to make. Each one's fields
+ *   replace the parcel's fake values, and its `properties` are merged into the parcel's
+ *   properties. Defaults to between 0 and 10 parcels with no overrides.
+ * @returns {object[]} The organisation's land parcels.
+ * @throws {Error} If `parcelOverrides` has more entries than there are geometries in
+ *   valid-geometries.json.
+ */
 export const getLandParcels = (
   orgId,
   parcelOverrides = Array.from({
@@ -78,7 +95,8 @@ export const getLandParcels = (
       }
       // The sheetId and parcelId match where the geometry is. If either is overridden, the
       // pair can't match the geometry, so the other one stays random rather than being half
-      // of the geometry's reference. A parcel overridden to have no geometry stays random too.
+      // of the geometry's reference. A parcel overridden to have no geometry, or one with no
+      // point (not a well-formed Polygon or MultiPolygon), stays random too.
       const usesGeometryReference =
         parcel.geometry &&
         properties?.sheetId === undefined &&

@@ -92,6 +92,43 @@ describe('pointOnSurface', () => {
     }
   )
 
+  test.each([
+    ['a Point', { type: 'Point', coordinates: [100, 100] }],
+    [
+      'a LineString',
+      {
+        type: 'LineString',
+        coordinates: [
+          [0, 0],
+          [100, 100]
+        ]
+      }
+    ],
+    ['a GeometryCollection', { type: 'GeometryCollection', geometries: [] }],
+    ['a Polygon with no coordinates', { type: 'Polygon' }],
+    ['a Polygon with no rings', { type: 'Polygon', coordinates: [] }],
+    ['a Polygon with an empty ring', { type: 'Polygon', coordinates: [[]] }],
+    [
+      'a Polygon with Point coordinates',
+      { type: 'Polygon', coordinates: [100, 100] }
+    ],
+    [
+      'a Polygon with a malformed hole',
+      { type: 'Polygon', coordinates: [square(0, 0, 100), [1, 2]] }
+    ],
+    [
+      'a MultiPolygon with no polygons',
+      { type: 'MultiPolygon', coordinates: [] }
+    ],
+    [
+      'a MultiPolygon with an empty polygon',
+      { type: 'MultiPolygon', coordinates: [[square(0, 0, 100)], []] }
+    ],
+    ['a string', 'Polygon']
+  ])('should return null for %s', (_, geometry) => {
+    expect(pointOnSurface(geometry)).toBeNull()
+  })
+
   test('should fall back to the first vertex for a zero-area polygon', () => {
     const sliver = [
       [100, 100],
@@ -143,6 +180,13 @@ describe('parcelReference', () => {
     expect(() => parcelReference(geometry)).toThrow(
       'outside the British National Grid'
     )
+  })
+
+  test('should return null for a geometry with no point', () => {
+    expect(
+      parcelReference({ type: 'Point', coordinates: [100, 100] })
+    ).toBeNull()
+    expect(parcelReference(undefined)).toBeNull()
   })
 
   test('should give every synthetic geometry a different reference', () => {

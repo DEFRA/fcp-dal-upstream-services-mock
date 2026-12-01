@@ -196,38 +196,91 @@ const pointCache = new WeakMap()
 const roundTo4dp = (value) => Math.round(value * 10_000) / 10_000
 
 /**
+ * Checks whether a value is a GeoJSON position: an array whose first two items are numbers
+ * (easting and northing). Any further items, such as a height, are allowed. NaN counts as a
+ * number here, so it's treated as outside the grid later rather than rejected.
+ * @param {*} position - Value to check
+ * @returns {boolean} True if it's an [easting, northing, ...] array
+ */
+const isPosition = (position) =>
+  Array.isArray(position) &&
+  position.length >= 2 &&
+  typeof position[0] === 'number' &&
+  typeof position[1] === 'number'
+
+/**
+ * Checks whether a value is a GeoJSON Polygon's coordinates: a non-empty array of rings (the
+ * exterior first, then any holes), each a non-empty array of positions. Rings aren't checked
+ * for being closed or having at least 4 positions, since pointOnSurface copes without that.
+ * @param {*} rings - Value to check
+ * @returns {boolean} True if it's a non-empty array of non-empty rings of positions
+ */
+const isPolygon = (rings) =>
+  Array.isArray(rings) &&
+  rings.length > 0 &&
+  rings.every(
+    (ring) => Array.isArray(ring) && ring.length > 0 && ring.every(isPosition)
+  )
+
+/**
+ * Gets a geometry's polygons, if it's a well-formed Polygon or MultiPolygon.
+ * @param {{type: string, coordinates: Array}} [geometry] - GeoJSON geometry
+ * @returns {number[][][][]|null} Each polygon's rings, or null for any other type, or
+ * for empty or malformed coordinates
+ */
+const polygonsOf = (geometry) => {
+  const polygons =
+    geometry?.type === 'MultiPolygon'
+      ? geometry.coordinates
+      : geometry?.type === 'Polygon'
+        ? [geometry.coordinates]
+        : null
+  return Array.isArray(polygons) &&
+    polygons.length > 0 &&
+    polygons.every(isPolygon)
+    ? polygons
+    : null
+}
+
+/**
  * Finds a point guaranteed to lie inside a Polygon or MultiPolygon (inside its largest
  * polygon, for a MultiPolygon). It's rounded to 4 decimal places (0.1 mm), as /centroids
  * returns it, so the sheetId, parcelId, /centroids and the bbox filter all use the same point.
  * @param {{type: string, coordinates: Array}} [geometry] - GeoJSON Polygon or MultiPolygon
- * @returns {number[]|null} The point as [easting, northing], or null if there's no geometry
+ * @returns {number[]|null} The point as [easting, northing], or null if there's no geometry,
+ * it's another type (Point, LineString...), or its coordinates are empty or malformed
  */
 export const pointOnSurface = (geometry) => {
-  if (!geometry) {
+  if (!geometry || typeof geometry !== 'object') {
     return null
   }
   if (!pointCache.has(geometry)) {
-    const polygons =
-      geometry.type === 'MultiPolygon'
-        ? geometry.coordinates
-        : [geometry.coordinates]
-    const largest = polygons.reduce(
+    const polygons = polygonsOf(geometry)
+    const largest = polygons?.reduce(
       (a, b) => (ringArea(b[0]) > ringArea(a[0]) ? b : a),
       polygons[0]
     )
-    pointCache.set(geometry, polygonPointOnSurface(largest).map(roundTo4dp))
+    pointCache.set(
+      geometry,
+      largest ? polygonPointOnSurface(largest).map(roundTo4dp) : null
+    )
   }
   return pointCache.get(geometry)
 }
 
 /**
  * Works out a parcel's sheetId and parcelId from its geometry.
- * @param {{type: string, coordinates: Array}} geometry - GeoJSON Polygon or MultiPolygon in EPSG:27700
- * @returns {{sheetId: string, parcelId: string}} The parcel reference, e.g. SS7607 / 9466
+ * @param {{type: string, coordinates: Array}} [geometry] - GeoJSON Polygon or MultiPolygon in EPSG:27700
+ * @returns {{sheetId: string, parcelId: string}|null} The parcel reference, e.g. SS7607 / 9466,
+ * or null if the geometry has no point (see pointOnSurface)
  * @throws {Error} If the parcel isn't on the British National Grid
  */
 export const parcelReference = (geometry) => {
-  const [easting, northing] = pointOnSurface(geometry)
+  const point = pointOnSurface(geometry)
+  if (point === null) {
+    return null
+  }
+  const [easting, northing] = point
   const sheetId = gridReference(easting, northing, 2)
   if (sheetId === null) {
     throw new Error(
