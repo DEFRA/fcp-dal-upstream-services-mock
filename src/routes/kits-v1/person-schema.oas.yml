@@ -984,6 +984,8 @@ components:
           type: [integer, 'null']
           format: int32
           minimum: 0
+          # upstream rejects a larger offset with 400 "Unable to process JSON"
+          maximum: 2147483647 # sfd-id-check: allow - largest int32
           description: >
             The index of the first result wanted. The page returned is `offset` divided by the page size,
             rounded down, so an offset inside a page returns the whole page.
