@@ -608,4 +608,23 @@ describe('POST /person/search', () => {
     expect(statusCode).toBe(200)
     expect(result._page.totalElements).toBe(0)
   })
+
+  // upstream measures a number phrase as it is written, not as its value would be written
+  it.each([
+    ['100000000.0', 200],
+    ['0.00000001', 200],
+    ['1e+20', 400],
+    ['1e8', 400]
+  ])(
+    'should measure a CRN written as %s as written',
+    async (writtenPhrase, expectedStatus) => {
+      // arrange / act
+      const { statusCode } = await searchRaw(
+        `{"searchFieldType":"CUSTOMER_REFERENCE","primarySearchPhrase":${writtenPhrase}}`
+      )
+
+      // assert
+      expect(statusCode).toBe(expectedStatus)
+    }
+  )
 })

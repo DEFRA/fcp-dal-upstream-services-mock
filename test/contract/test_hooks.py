@@ -3,7 +3,7 @@ import os
 import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
-from hooks import person_search_examples, person_update_data_acceptance
+from hooks import person_update_data_acceptance, search_examples
 
 class PersonUpdateDataAcceptanceTest(unittest.TestCase):
   NOW = 1700000000000
@@ -245,7 +245,7 @@ class PersonSearchExamplesTest(unittest.TestCase):
     self.case.body = {"searchFieldType": search_field_type, "primarySearchPhrase": phrase}
 
   def check(self, case=None):
-    return person_search_examples(self.ctx, self.response, case or self.case)
+    return search_examples(self.ctx, self.response, case or self.case)
 
   def test_matching_results_pass(self):
     for search_field_type, phrase, results in (
@@ -297,7 +297,7 @@ class PersonSearchExamplesTest(unittest.TestCase):
         self.respond_with([{"id": 1}])
 
         # act / assert
-        with self.assertRaisesRegex(AssertionError, "Expected nobody"):
+        with self.assertRaisesRegex(AssertionError, "Expected nothing"):
           self.check()
 
   def test_valid_examples_must_get_a_200(self):
@@ -388,7 +388,7 @@ class PersonSearchExamplesTest(unittest.TestCase):
     for name, change in (
         ("a negative case", {"meta": SimpleNamespace(phase=SimpleNamespace(name="examples"), generation=SimpleNamespace(mode=SimpleNamespace(is_positive=False)))}),
         ("missing metadata", {"meta": None}),
-        ("another operation", {"operation": SimpleNamespace(path="/organisation/search")}),
+        ("another operation", {"operation": SimpleNamespace(path="/person/{personId}")}),
         ("another method", {"method": "GET"}),
     ):
       with self.subTest(name=name):
@@ -399,3 +399,133 @@ class PersonSearchExamplesTest(unittest.TestCase):
         self.assertIs(self.check(case), True)
 
     self.builtin_check.assert_not_called()
+
+
+class OrganisationSearchExamplesTest(unittest.TestCase):
+  SBI = "850000011"
+
+  def setUp(self):
+    self.ctx = Mock()
+    self.case = SimpleNamespace(
+      method="POST",
+      operation=SimpleNamespace(path="/organisation/search"),
+      meta=SimpleNamespace(
+        phase=SimpleNamespace(name="examples"),
+        generation=SimpleNamespace(mode=SimpleNamespace(is_positive=True)),
+      ),
+      body={"searchFieldType": "SBI", "primarySearchPhrase": self.SBI},
+    )
+    self.response = Mock(status_code=200)
+    self.builtin_check = self.enterContext(
+      patch("hooks.checks.positive_data_acceptance", create=True)
+    )
+    self.enterContext(patch.dict("hooks.os.environ", clear=True))
+    os.environ["ORG_SEARCH_EXPECTED"] = json.dumps({
+      "SBI": [self.SBI],
+      "BUSINESS_NAME": ["Acm"],
+      "BUSINESS_POSTCODE": ["TE1 2ST"],
+      "VENDOR_NUMBER": ["123456"],
+      "TRADER_NUMBER": ["654321"],
+    })
+    # the person search's values don't apply to the organisation search
+    os.environ["PERSON_SEARCH_EXPECTED"] = json.dumps({"SBI": ["899999999"]})
+
+  def respond_with(self, results):
+    self.response.json.return_value = {"_data": results, "_page": {"totalElements": len(results)}}
+
+  def search(self, search_field_type, phrase):
+    self.case.body = {"searchFieldType": search_field_type, "primarySearchPhrase": phrase}
+
+  def check(self):
+    return search_examples(self.ctx, self.response, self.case)
+
+  def test_matching_results_pass(self):
+    for search_field_type, phrase, results in (
+        ("SBI", self.SBI, [{"sbi": int(self.SBI), "additionalSbiIds": []}]),
+        ("SBI", self.SBI, [{"sbi": 850000099, "additionalSbiIds": [int(self.SBI)]}]),
+        ("BUSINESS_NAME", "Acm", [{"name": "Acme Farm"}, {"name": "ACMEFIELD"}]),
+        ("BUSINESS_POSTCODE", "TE1 2ST", [{"address": {"postalCode": "te12st"}}]),
+        ("VENDOR_NUMBER", "123456", [{"name": "Any"}, {"name": "Other"}]),
+        ("TRADER_NUMBER", "654321", [{"name": "Any"}]),
+        ("SBI", "899999999", []),
+    ):
+      with self.subTest(search_field_type=search_field_type, results=results):
+        # arrange
+        self.search(search_field_type, phrase)
+        self.respond_with(results)
+
+        # act / assert
+        self.assertIsNone(self.check())
+
+  def test_results_must_match_the_value_searched_for(self):
+    for search_field_type, phrase, results in (
+        ("SBI", self.SBI, []),
+        ("SBI", self.SBI, [{"sbi": 850000099, "additionalSbiIds": []}]),
+        ("SBI", self.SBI, [{"sbi": None, "additionalSbiIds": []}]),
+        ("BUSINESS_NAME", "Acm", []),
+        ("BUSINESS_NAME", "Acm", [{"name": "Acme Farm"}, {"name": "The Acme"}]),
+        ("BUSINESS_POSTCODE", "TE1 2ST", [{"address": None}]),
+        ("VENDOR_NUMBER", "123456", []),
+        ("TRADER_NUMBER", "654321", []),
+    ):
+      with self.subTest(search_field_type=search_field_type, results=results):
+        # arrange
+        self.search(search_field_type, phrase)
+        self.respond_with(results)
+
+        # act / assert
+        with self.assertRaisesRegex(AssertionError, "Expected"):
+          self.check()
+
+  def test_person_search_types_must_find_nothing(self):
+    for search_field_type, phrase in (
+        ("CUSTOMER_REFERENCE", "9111111100"),
+        ("PERSONAL_IDENTIFIER", "812345678"),
+        (" customer_name ", "Smith"),
+        ("CUSTOMER_POSTCODE", "TE1 2ST"),
+    ):
+      with self.subTest(search_field_type=search_field_type):
+        # arrange
+        self.search(search_field_type, phrase)
+        self.respond_with([])
+
+        # act / assert
+        self.assertIsNone(self.check())
+
+        # arrange
+        self.respond_with([{"id": 1}])
+
+        # act / assert
+        with self.assertRaisesRegex(AssertionError, "Expected nothing"):
+          self.check()
+
+  def test_rejected_examples_must_get_their_exact_response(self):
+    for body, status, message in (
+        ({"searchFieldType": "SBI", "primarySearchPhrase": "80000000"}, 400, "HTTP 400 Bad Request"),
+        ({"searchFieldType": "VENDOR_NUMBER", "primarySearchPhrase": "12345"}, 400, "HTTP 400 Bad Request"),
+        ({"searchFieldType": "SBI"}, 500, "There was an error processing your request. It has been logged (ID 1)."),
+        ({"searchFieldType": "BOGUS", "primarySearchPhrase": self.SBI}, 400, "Unable to process JSON"),
+    ):
+      with self.subTest(body=body):
+        # arrange
+        self.case.body = body
+        self.response.status_code = status
+        self.response.json.return_value = {"code": status, "message": message}
+
+        # act / assert
+        self.assertIsNone(self.check())
+
+        # arrange
+        self.response.status_code = 200
+
+        # act / assert
+        with self.assertRaisesRegex(AssertionError, f"Expected a {status}"):
+          self.check()
+
+  def test_valid_cases_in_other_phases_delegate_to_builtin_check(self):
+    # arrange
+    self.case.meta.phase.name = "fuzzing"
+    self.respond_with([])
+
+    # act / assert
+    self.assertIs(self.check(), self.builtin_check.return_value)

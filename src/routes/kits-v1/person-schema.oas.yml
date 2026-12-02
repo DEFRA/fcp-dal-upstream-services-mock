@@ -968,8 +968,9 @@ components:
       type: object
       description: >
         Search for a person by one of the options. The `searchFieldType` ignores case and the space
-        around it. A number or boolean `primarySearchPhrase` is read as text. The required length of
-        `primarySearchPhrase` depends on the chosen `searchFieldType`:
+        around it. A number or boolean `primarySearchPhrase` is read as text, as written in the request
+        (so `1e8` is 3 characters). The required length of `primarySearchPhrase` depends on the chosen
+        `searchFieldType`:
           - `CUSTOMER_REFERENCE` - the full 10-digit CRN; returns 0 or 1 results.
           - `PERSONAL_IDENTIFIER` - the full personal identifier, at least 9 characters; returns 0 or 1 results.
           - `CUSTOMER_NAME` - the start of the surname, ignoring case, or the whole surname for a phrase

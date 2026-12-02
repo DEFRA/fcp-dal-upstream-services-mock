@@ -372,12 +372,25 @@ export const retrieveOrganisation = (orgId) => {
 const allOrganisations = () =>
   Object.keys(orgIdLookup).map((orgId) => retrieveOrganisation(orgId))
 
+const startsWith = (value, phrase) =>
+  value != null && `${value}`.startsWith(phrase)
+
+// what an organisation search matches by each searchFieldType. upstream also accepts the person
+// search's other types, but finds nothing by them
 const organisationMatchers = {
+  // an sbi matches the organisation's own, or one of its additional sbis
   SBI: (sbi) =>
-    sbiToOrgId[sbi] ? [retrieveOrganisation(sbiToOrgId[sbi])] : [],
+    allOrganisations().filter(
+      (org) =>
+        `${org.sbi}` === sbi ||
+        org.additionalSbiIds?.some(
+          (additionalSbi) => `${additionalSbi}` === sbi
+        )
+    ),
+  // upstream matches the start of the name, ignoring case
   BUSINESS_NAME: (name) =>
     allOrganisations().filter((org) =>
-      org.name?.toLowerCase().includes(name.toLowerCase())
+      org.name?.toLowerCase().startsWith(name.toLowerCase())
     ),
   BUSINESS_POSTCODE: (postcode) =>
     allOrganisations().filter(
@@ -385,11 +398,16 @@ const organisationMatchers = {
         org.address?.postalCode &&
         normalisePostcode(org.address.postalCode) ===
           normalisePostcode(postcode)
-    )
+    ),
+  // upstream matches the start of the vendor or trader number, comparing case
+  VENDOR_NUMBER: (phrase) =>
+    allOrganisations().filter((org) => startsWith(org.vendorNumber, phrase)),
+  TRADER_NUMBER: (phrase) =>
+    allOrganisations().filter((org) => startsWith(org.traderNumber, phrase))
 }
 
 export const searchOrganisations = (searchFieldType, searchPhrase) =>
-  organisationMatchers[searchFieldType](searchPhrase)
+  organisationMatchers[searchFieldType]?.(searchPhrase) ?? []
 
 // Roles and privileges set through the authorisation endpoints, by organisation and person.
 // Upstream links a person once per role, each link with the same privileges; a link without an
