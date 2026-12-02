@@ -181,13 +181,18 @@ paths:
             `searchFieldType`, an object or array search phrase, or an `offset` or `limit` that can't be
             read as an int32 (a boolean, a string that isn't a whole number, or a value out of range; a
             decimal number is rounded down) (checked first); otherwise "HTTP 400 Bad Request" for a
-            `primarySearchPhrase` shorter than the minimum length for the `searchFieldType`.
+            `primarySearchPhrase` shorter than the minimum length for the `searchFieldType`, or a
+            content-type that isn't a media type (not one slash, or a multipart type without a
+            boundary), which is checked before the body.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/BadRequest'
         '415':
-          description: 'The content-type is missing or is not application/json.'
+          description: >
+            The content-type is missing, or isn't one upstream reads as JSON: a subtype of `json`, in
+            any case (so `text/json` too), or ending with `+json`, or `javascript`, `x-javascript` or
+            `x-json`, in lowercase.
           content:
             application/json:
               schema:

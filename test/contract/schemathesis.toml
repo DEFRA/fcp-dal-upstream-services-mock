@@ -19,6 +19,9 @@ include-method = "POST"
 # upgrade directly. A run against KITS with this check enabled passed, but only because it didn't
 # happen to generate any of them.
 #
+# Not emulated: a content-type parameter without a value (e.g. `application/json; x`) gets an HTML
+# 400 page from upstream's web server, before the search runs; the mock ignores it.
+#
 # Not emulated: a vendor or trader number search also returns an organisation whose number doesn't
 # start with the phrase (for each of 40 vendor numbers searched, one organisation besides the
 # match; for 5 of 6 trader numbers, one without a trader number). It's the same organisation each

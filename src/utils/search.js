@@ -37,6 +37,30 @@ const unsupportedMediaType = (h) =>
 export const isJsonContentType = (request) =>
   /^application\/json\b/i.test(request.headers['content-type'] ?? '')
 
+// the content-type's type and subtype. hapi has already rejected one it can't parse (no single
+// slash, or a multipart type without a boundary) with a 400, as upstream does
+const parseMediaType = (contentType) => {
+  const [type, subtype] = contentType.split(';')[0].trim().split('/')
+  return { type, subtype }
+}
+
+// the person search only reads application/json, in any case
+export const isApplicationJson = ({ type, subtype }) =>
+  type.toLowerCase() === 'application' && subtype.toLowerCase() === 'json'
+
+// the organisation search reads any type whose subtype is json, in any case, or ends with +json,
+// or is javascript, x-javascript or x-json, in lowercase only (so `text/json`, `application/geo+json`
+// and `text/javascript`, but not `application/geo+JSON`)
+const LOWERCASE_JSON_SUBTYPES = new Set([
+  'javascript',
+  'x-javascript',
+  'x-json'
+])
+export const isAnyJson = ({ subtype }) =>
+  subtype.toLowerCase() === 'json' ||
+  subtype.endsWith('+json') ||
+  LOWERCASE_JSON_SUBTYPES.has(subtype)
+
 const isPlainObject = (value) =>
   value !== null && typeof value === 'object' && !Array.isArray(value)
 
@@ -122,9 +146,12 @@ const parseSearchBody = (payload) => {
  * @param {object} h the hapi response toolkit
  * @param {object} maxBytes the longest phrase, in utf-8 bytes, by searchFieldType; a type left out
  * has no limit. a CUSTOMER_NAME limit also applies to the secondary phrase
+ * @param {Function} readsMediaType whether the search reads a body of a media type, given its
+ * `{ type, subtype }`
  */
-export const readSearchRequest = (request, h, maxBytes) => {
-  if (!isJsonContentType(request)) {
+export const readSearchRequest = (request, h, maxBytes, readsMediaType) => {
+  const contentType = request.headers['content-type']
+  if (!contentType || !readsMediaType(parseMediaType(contentType))) {
     return { response: unsupportedMediaType(h) }
   }
   const body = parseSearchBody(request.payload)

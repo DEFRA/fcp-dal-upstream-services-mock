@@ -20,6 +20,7 @@ import {
 import {
   SEARCH_PHRASE_MAX_BYTES,
   internalServerError,
+  isApplicationJson,
   isJsonContentType,
   readSearchRequest,
   searchPage,
@@ -438,7 +439,12 @@ export const person = [
     path: '/person/search',
     options: { payload: { parse: false } },
     handler: async (request, h) => {
-      const search = readSearchRequest(request, h, searchPhraseMaxBytes)
+      const search = readSearchRequest(
+        request,
+        h,
+        searchPhraseMaxBytes,
+        isApplicationJson
+      )
       if (search.response) {
         return search.response
       }

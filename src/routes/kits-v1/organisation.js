@@ -23,6 +23,7 @@ import {
 import {
   SEARCH_PHRASE_MAX_BYTES,
   internalServerError,
+  isAnyJson,
   readSearchRequest,
   searchPage,
   unpagedSearchResult
@@ -185,7 +186,12 @@ export const organisation = [
     path: '/organisation/search',
     options: { payload: { parse: false } },
     handler: async (request, h) => {
-      const search = readSearchRequest(request, h, searchPhraseMaxBytes)
+      const search = readSearchRequest(
+        request,
+        h,
+        searchPhraseMaxBytes,
+        isAnyJson
+      )
       if (search.response) {
         return search.response
       }

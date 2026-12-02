@@ -372,9 +372,53 @@ describe('POST /person/search', () => {
   })
 
   it.each([
+    ['in any case', 'APPLICATION/JSON'],
+    ['with parameters', 'application/json ;x=y']
+  ])(
+    'should read a body sent as application/json %s',
+    async (_, contentType) => {
+      // arrange / act
+      const { statusCode } = await searchRaw(
+        JSON.stringify({
+          searchFieldType: 'CUSTOMER_REFERENCE',
+          primarySearchPhrase: crn
+        }),
+        { 'content-type': contentType }
+      )
+
+      // assert
+      expect(statusCode).toBe(200)
+    }
+  )
+
+  it.each([
+    ['no slash', 'json'],
+    ['two slashes', 'a/b/c'],
+    ['multipart without a boundary', 'multipart/form-data']
+  ])(
+    'should return a 400 for a content-type with %s',
+    async (_, contentType) => {
+      // arrange / act
+      const { statusCode, result } = await searchRaw(
+        JSON.stringify({
+          searchFieldType: 'CUSTOMER_REFERENCE',
+          primarySearchPhrase: crn
+        }),
+        { 'content-type': contentType }
+      )
+
+      // assert
+      expect(statusCode).toBe(400)
+      expect(result).toEqual({ code: 400, message: 'HTTP 400 Bad Request' })
+    }
+  )
+
+  it.each([
     ['missing', {}],
     ['text/plain', { 'content-type': 'text/plain' }],
-    ['a json variant', { 'content-type': 'application/vnd.api+json' }]
+    ['a json variant', { 'content-type': 'application/vnd.api+json' }],
+    ['any other json subtype', { 'content-type': 'text/json' }],
+    ['text/x-json', { 'content-type': 'text/x-json' }]
   ])('should return a 415 when the content-type is %s', async (_, headers) => {
     // arrange / act
     const { statusCode, result } = await searchRaw(

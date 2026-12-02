@@ -396,6 +396,56 @@ describe('POST /organisation/search', () => {
       }
     )
 
+    it.each([
+      ['a null limit', { limit: null }, 20],
+      ['a null offset', { offset: null, limit: 5 }, 5],
+      ['an empty limit', { limit: '' }, 20],
+      ['an empty offset', { offset: '', limit: 5 }, 5],
+      ['a null secondary phrase', { secondarySearchPhrase: null }, 20],
+      ['an unknown field', { foo: { a: [1] } }, 20]
+    ])(
+      'should read %s on a business name search as missing',
+      async (_, extra, size) => {
+        // arrange / act
+        const { statusCode, result } = await search({
+          searchFieldType: 'BUSINESS_NAME',
+          primarySearchPhrase: sharedPrefix,
+          ...extra
+        })
+
+        // assert
+        expect(statusCode).toBe(200)
+        expect(result._page).toEqual(
+          expect.objectContaining({ number: 0, size, totalElements: 100 })
+        )
+      }
+    )
+
+    it('should read a null limit and offset on an SBI search as missing', async () => {
+      // arrange / act
+      const { result } = await search({
+        searchFieldType: 'SBI',
+        primarySearchPhrase: sbi,
+        offset: null,
+        limit: null
+      })
+
+      // assert
+      expect(ids(result)).toEqual([orgId])
+    })
+
+    it('should use the last of a repeated field', async () => {
+      // arrange / act
+      const { result } = await searchRaw(
+        `{"searchFieldType":"SBI","searchFieldType":"BUSINESS_NAME","primarySearchPhrase":"${sharedPrefix}","limit":5,"limit":7}`
+      )
+
+      // assert
+      expect(result._page).toEqual(
+        expect.objectContaining({ size: 7, totalElements: 100 })
+      )
+    })
+
     it.each([['SBI'], ['VENDOR_NUMBER'], ['CUSTOMER_NAME']])(
       'should not limit a %s phrase',
       async (searchFieldType) => {
@@ -427,8 +477,37 @@ describe('POST /organisation/search', () => {
 
   describe('errors', () => {
     it.each([
+      ['application/json, in any case', 'APPLICATION/JSON'],
+      ['application/json with parameters', 'application/json ;x=y'],
+      ['any json subtype, in any case', 'Text/Json'],
+      ['a +json subtype', 'application/geo+json'],
+      ['a +json subtype with parameters', 'x/y+json;q=1'],
+      ['text/x-json', 'text/x-json'],
+      ['application/javascript', 'application/javascript'],
+      ['application/x-javascript', 'application/x-javascript']
+    ])('should read a body sent as %s', async (_, contentType) => {
+      // arrange / act
+      const { statusCode, result } = await searchRaw(
+        JSON.stringify({ searchFieldType: 'SBI', primarySearchPhrase: sbi }),
+        { 'content-type': contentType }
+      )
+
+      // assert
+      expect(statusCode).toBe(200)
+      expect(ids(result)).toEqual([orgId])
+    })
+
+    it.each([
       ['missing', {}],
-      ['text/plain', { 'content-type': 'text/plain' }]
+      ['text/plain', { 'content-type': 'text/plain' }],
+      ['a +JSON subtype', { 'content-type': 'application/geo+JSON' }],
+      ['an uppercase x-json', { 'content-type': 'text/X-JSON' }],
+      ['a json-like subtype', { 'content-type': 'application/jsonx' }],
+      ['*/*', { 'content-type': '*/*' }],
+      [
+        'multipart with a boundary',
+        { 'content-type': 'multipart/form-data; boundary=x' }
+      ]
     ])(
       'should return a 415 when the content-type is %s',
       async (_, headers) => {
@@ -485,6 +564,82 @@ describe('POST /organisation/search', () => {
         expect(result).toEqual({ code: 400, message: 'Unable to process JSON' })
       }
     )
+
+    it.each([
+      ['no slash', 'json'],
+      ['no type', '/json'],
+      ['no subtype', 'application/'],
+      ['two slashes', 'a/b/c'],
+      ['multipart without a boundary', 'multipart/form-data']
+    ])(
+      'should return a 400 for a content-type with %s',
+      async (_, contentType) => {
+        // arrange / act
+        const { statusCode, result } = await searchRaw(
+          JSON.stringify({ searchFieldType: 'SBI', primarySearchPhrase: sbi }),
+          { 'content-type': contentType }
+        )
+
+        // assert
+        expect(statusCode).toBe(400)
+        expect(result).toEqual({ code: 400, message: 'HTTP 400 Bad Request' })
+      }
+    )
+
+    // upstream checks a request in order: content-type, then whether it can map the body, then
+    // whether the type and phrase are there, then the phrase's length, then the rest
+    it.each([
+      [
+        'a too short phrase and a negative limit',
+        '{"searchFieldType":"SBI","primarySearchPhrase":"8999","limit":-1}',
+        400,
+        'HTTP 400 Bad Request'
+      ],
+      [
+        'a too short phrase and a limit that is not a number',
+        '{"searchFieldType":"SBI","primarySearchPhrase":"8999","limit":"x"}',
+        400,
+        'Unable to process JSON'
+      ],
+      [
+        'an unknown type and no phrase',
+        '{"searchFieldType":"BOGUS"}',
+        400,
+        'Unable to process JSON'
+      ],
+      [
+        'no phrase and a negative limit',
+        '{"searchFieldType":"SBI","limit":-1}',
+        500,
+        'There was an error'
+      ],
+      [
+        'an SBI page past the results and a negative limit',
+        '{"searchFieldType":"SBI","primarySearchPhrase":"899999999","offset":5,"limit":-1}',
+        500,
+        'HTTP 500 Internal Server Error'
+      ]
+    ])(
+      'should return the first error for %s',
+      async (_, body, expectedStatus, expectedMessage) => {
+        // arrange / act
+        const { statusCode, result } = await searchRaw(body)
+
+        // assert
+        expect(statusCode).toBe(expectedStatus)
+        expect(result.message).toMatch(new RegExp(`^${expectedMessage}`))
+      }
+    )
+
+    it('should return a 415 before reading a broken body', async () => {
+      // arrange / act
+      const { statusCode } = await searchRaw('{"searchFieldType":', {
+        'content-type': 'text/plain'
+      })
+
+      // assert
+      expect(statusCode).toBe(415)
+    })
 
     it.each([
       ['an empty body', ''],
