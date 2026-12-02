@@ -31,7 +31,8 @@ import { createPayloadValidator } from '../../utils/validatePayload.js'
 
 // the longest phrases, in utf-8 bytes, an organisation search can take before upstream returns a
 // 500. the other types have no limit (none up to 65535 bytes), though a long vendor number search
-// is slow, and times out upstream after about 30 seconds (from around 24000 characters)
+// is slow, and times out upstream after about 30 seconds (with ascii, between 18000 and 20000
+// characters). the mock doesn't time out
 const searchPhraseMaxBytes = {
   BUSINESS_NAME: SEARCH_PHRASE_MAX_BYTES - 1,
   BUSINESS_POSTCODE: SEARCH_PHRASE_MAX_BYTES,
@@ -48,7 +49,8 @@ const CUT_SEARCH_FIELD_TYPES = new Set([
 ])
 
 // upstream sorts search results by name, comparing characters exactly (so capitals first). its
-// order for the same name isn't by id or sbi; this uses id
+// order for the same name depends on the search (the same search gives the same order, but a
+// different phrase can order them differently), so no key matches it; this uses id
 const byName = (a, b) => {
   if (a.name === b.name) {
     return a.id - b.id

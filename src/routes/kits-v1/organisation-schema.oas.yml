@@ -206,7 +206,9 @@ paths:
             `offset` that makes the page number negative, a page that starts past the results of an SBI,
             vendor number or trader number search, or a phrase over 32766 UTF-8 bytes for a business
             name or trader number, or 32767 for a business postcode (the other types have no limit,
-            though a long vendor number search times out after about 30 seconds, with a logged error).
+            though a vendor number search slows with its length, and upstream times out after about 30
+            seconds, with a logged error: with ASCII, between 18000 and 20000 characters; the mock
+            doesn't time out).
           content:
             application/json:
               schema:
@@ -1096,7 +1098,8 @@ components:
             person search's types, with that search's lengths (10, 9, 1 and 5 characters), are
             accepted but always return 0 results.
         Results are sorted by `name`, comparing characters exactly (so capitals first). Upstream's
-        order for the same name isn't by `id` or `sbi`; the mock uses `id`.
+        order for the same name depends on the search (the same search gives the same order each time,
+        but a different phrase can order them differently), so no field matches it; the mock uses `id`.
         An SBI, vendor number or trader number search ignores the page details: it returns the page's
         results as page 0, with a `size` of the results returned and 1 page, and a page that starts
         past the results returns a 500. A search by the person search's types returns no results as
