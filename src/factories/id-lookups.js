@@ -555,6 +555,7 @@ export const orgIdLookup = {
     customers: [{ personId: 9100000 }],
     overrides: {
       name: 'Blue Barn Farm',
+      additionalSbiIds: [810000009],
       vendorNumber: '123456',
       traderNumber: '654321',
       address: {

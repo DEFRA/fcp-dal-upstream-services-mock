@@ -1,5 +1,4 @@
 import Boom from '@hapi/boom'
-import { paginate } from '../../factories/common.js'
 import {
   createAuthorisation,
   createOrganisation,
@@ -19,16 +18,45 @@ import {
 import {
   checkId,
   checkOrgIdDigits,
-  checkSearchPhrase,
   parsePersonId
 } from '../../utils/shared-datatypes.js'
+import {
+  SEARCH_PHRASE_MAX_BYTES,
+  internalServerError,
+  isAnyJson,
+  readSearchRequest,
+  searchPage,
+  unpagedSearchResult
+} from '../../utils/search.js'
 import { createPayloadValidator } from '../../utils/validatePayload.js'
 
-// `primarySearchPhrase` constraints for each searchFieldType
-const searchFieldTypes = {
-  SBI: { minLength: 9, minNumber: 100000000 }, // sfd-id-check: allow - validation minimum
-  BUSINESS_NAME: { minLength: 2, minNumber: 10 },
-  BUSINESS_POSTCODE: { minLength: 5, minNumber: 10000 }
+// the longest phrases, in utf-8 bytes, an organisation search can take before upstream returns a
+// 500. the other types have no limit (none up to 65535 bytes), though a long vendor number search
+// is slow, and times out upstream after about 30 seconds (with ascii, between 18000 and 20000
+// characters). the mock doesn't time out
+const searchPhraseMaxBytes = {
+  BUSINESS_NAME: SEARCH_PHRASE_MAX_BYTES - 1,
+  BUSINESS_POSTCODE: SEARCH_PHRASE_MAX_BYTES,
+  TRADER_NUMBER: SEARCH_PHRASE_MAX_BYTES - 1
+}
+
+// upstream pages these searches normally; it cuts the page from the matches of an sbi, vendor
+// number or trader number search, and finds nothing by the person search's other types
+const PAGED_SEARCH_FIELD_TYPES = new Set(['BUSINESS_NAME', 'BUSINESS_POSTCODE'])
+const CUT_SEARCH_FIELD_TYPES = new Set([
+  'SBI',
+  'VENDOR_NUMBER',
+  'TRADER_NUMBER'
+])
+
+// upstream sorts search results by name, comparing characters exactly (so capitals first). its
+// order for the same name depends on the search (the same search gives the same order, but a
+// different phrase can order them differently), so no key matches it; this uses id
+const byName = (a, b) => {
+  if (a.name === b.name) {
+    return a.id - b.id
+  }
+  return a.name < b.name ? -1 : 1
 }
 
 const mapOrgToSearchResult = ({
@@ -156,20 +184,37 @@ export const organisation = [
   {
     method: 'POST',
     path: '/organisation/search',
+    options: { payload: { parse: false } },
     handler: async (request, h) => {
-      const { searchFieldType, searchPhrase } = checkSearchPhrase(
+      const search = readSearchRequest(
         request,
-        searchFieldTypes
+        h,
+        searchPhraseMaxBytes,
+        isAnyJson
       )
-      const { offset, limit } = request.payload
+      if (search.response) {
+        return search.response
+      }
+      const { searchFieldType, phrase, page, size } = search
+      const matches = () =>
+        searchOrganisations(searchFieldType, phrase)
+          .map(mapOrgToSearchResult)
+          .sort(byName)
 
-      const matches = searchOrganisations(searchFieldType, searchPhrase)
-      const { data, page } = paginate(matches, offset, limit)
-
-      return h.response({
-        _data: data.map(mapOrgToSearchResult),
-        _page: page
-      })
+      if (PAGED_SEARCH_FIELD_TYPES.has(searchFieldType)) {
+        return h.response(searchPage(matches(), page, size))
+      }
+      if (!CUT_SEARCH_FIELD_TYPES.has(searchFieldType)) {
+        return h.response(unpagedSearchResult([]))
+      }
+      const found = matches()
+      // upstream returns a 500 for a page that starts past the matches
+      if (page * size > found.length) {
+        return internalServerError(h)
+      }
+      return h.response(
+        unpagedSearchResult(found.slice(page * size, (page + 1) * size))
+      )
     }
   },
   {

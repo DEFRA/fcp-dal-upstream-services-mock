@@ -95,10 +95,17 @@ def person_update_data_acceptance(ctx, response, case):
   return checks.positive_data_acceptance(ctx, response, case)
 
 
-def expected_search_phrases(search_field_type):
-  """The phrases the run expects upstream to find matching people for, by searchFieldType."""
+# the searches, and the environment variable naming the values each run expects upstream to find
+SEARCH_EXPECTED_VARIABLES = {
+  "/person/search": "PERSON_SEARCH_EXPECTED",
+  "/organisation/search": "ORG_SEARCH_EXPECTED",
+}
+
+
+def expected_search_phrases(path, search_field_type):
+  """The phrases the run expects upstream to find matches for, by search and searchFieldType."""
   try:
-    expected = json.loads(os.environ.get("PERSON_SEARCH_EXPECTED") or "{}")
+    expected = json.loads(os.environ.get(SEARCH_EXPECTED_VARIABLES[path]) or "{}")
   except ValueError:
     return []
   return expected.get(search_field_type, []) if isinstance(expected, dict) else []
@@ -108,8 +115,31 @@ def normalise_postcode(postcode):
   return "".join(str(postcode or "").split()).upper()
 
 
+def org_search_result_mismatch(search_field_type, phrase, page, results):
+  """Why the results of an organisation search for a given value don't match it, or None if they do."""
+  total = page["totalElements"]
+  if search_field_type == "SBI":
+    if total != 1 or phrase not in [str(results[0].get("sbi"))] + [str(sbi) for sbi in results[0].get("additionalSbiIds") or []]:
+      return f"Expected the one organisation with that SBI, got {total} results"
+  elif search_field_type == "BUSINESS_NAME":
+    if total < 1 or any(not str(r.get("name")).lower().startswith(phrase.lower()) for r in results):
+      return "Expected organisations whose name starts with that, and nothing else"
+  elif search_field_type == "BUSINESS_POSTCODE":
+    if total < 1 or any(
+        normalise_postcode((r.get("address") or {}).get("postalCode")) != normalise_postcode(phrase)
+        for r in results
+    ):
+      return "Expected organisations with that postcode, and nothing else"
+  elif search_field_type in ("VENDOR_NUMBER", "TRADER_NUMBER"):
+    # the results don't include the numbers, and upstream also returns an organisation without the
+    # vendor number searched for (see schemathesis.toml), so only a match is expected
+    if total < 1:
+      return "Expected at least one organisation"
+  return None
+
+
 def search_result_mismatch(search_field_type, phrase, page, results):
-  """Why the results of a search for a given value don't match it, or None if they do."""
+  """Why the results of a person search for a given value don't match it, or None if they do."""
   total = page["totalElements"]
   if search_field_type == "CUSTOMER_REFERENCE":
     if total != 1 or results[0].get("customerReference") != phrase:
@@ -143,7 +173,11 @@ SEARCH_PHRASE_MIN_LENGTHS = {
   "BUSINESS_NAME": 2,
   "BUSINESS_POSTCODE": 5,
 }
-ORG_SEARCH_FIELD_TYPES = {"SBI", "BUSINESS_NAME", "BUSINESS_POSTCODE"}
+# the types each search accepts but finds nothing by
+UNMATCHED_SEARCH_FIELD_TYPES = {
+  "/person/search": {"SBI", "BUSINESS_NAME", "BUSINESS_POSTCODE"},
+  "/organisation/search": {"CUSTOMER_REFERENCE", "PERSONAL_IDENTIFIER", "CUSTOMER_NAME", "CUSTOMER_POSTCODE"},
+}
 
 UNABLE_TO_PROCESS_JSON = (400, "Unable to process JSON")
 LOGGED_ERROR = (500, "There was an error processing your request. It has been logged")
@@ -180,10 +214,11 @@ def expected_search_response(body):
 
 
 @schemathesis.check
-def person_search_examples(ctx, response, case):
-  """Expect the exact response upstream gives each search request example, and, against upstream,
-  results that match each search value the run was given."""
-  if case.method.upper() != "POST" or case.operation.path != "/person/search":
+def search_examples(ctx, response, case):
+  """Expect the exact response upstream gives each person or organisation search request example,
+  and, against upstream, results that match each search value the run was given."""
+  path = case.operation.path
+  if case.method.upper() != "POST" or path not in SEARCH_EXPECTED_VARIABLES:
     return True
 
   if case.meta is None or not case.meta.generation.mode.is_positive:
@@ -211,16 +246,17 @@ def person_search_examples(ctx, response, case):
     return None
 
   data = response.json()
-  if search_field_type in ORG_SEARCH_FIELD_TYPES:
+  if search_field_type in UNMATCHED_SEARCH_FIELD_TYPES[path]:
     if data["_page"]["totalElements"] != 0:
-      raise AssertionError(f"Expected nobody for a {search_field_type} search, got {data['_page']['totalElements']}")
+      raise AssertionError(f"Expected nothing for a {search_field_type} search, got {data['_page']['totalElements']}")
     return None
 
   phrase = phrase_text(body.get("primarySearchPhrase"))
-  if phrase not in expected_search_phrases(search_field_type):
+  if phrase not in expected_search_phrases(path, search_field_type):
     return None
 
-  mismatch = search_result_mismatch(search_field_type, phrase, data["_page"], data["_data"])
+  find_mismatch = org_search_result_mismatch if path == "/organisation/search" else search_result_mismatch
+  mismatch = find_mismatch(search_field_type, phrase, data["_page"], data["_data"])
   if mismatch:
     raise AssertionError(f"{mismatch} for a {search_field_type} search")
 

@@ -87,23 +87,5 @@ export function generateId(startingId, excludeList) {
   return startingId
 }
 
-export const paginate = (items, offset, limit) => {
-  const total = items.length
-  const start = Number.isInteger(offset) && offset > 0 ? offset : 0
-  const size = Number.isInteger(limit) && limit > 0 ? limit : total || 20
-  const data = items.slice(start, start + size)
-
-  return {
-    data,
-    page: {
-      number: Math.floor(start / size),
-      size,
-      totalPages: Math.ceil(total / size),
-      numberOfElements: data.length,
-      totalElements: total
-    }
-  }
-}
-
 export const normalisePostcode = (postcode) =>
   `${postcode}`.replaceAll(/\s/g, '').toUpperCase()

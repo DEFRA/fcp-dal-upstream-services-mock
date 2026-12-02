@@ -90,7 +90,8 @@ paths:
         - 'organisation'
       summary: 'Search for an organisation.'
       description: >
-        Search for an organisation by SBI, business name, or business postcode.
+        Search for an organisation by SBI, business name, business postcode, vendor number or trader
+        number.
       operationId: 'searchOrganisation'
       requestBody:
         required: true
@@ -98,6 +99,64 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/SearchRequestBody'
+            # shaped like the dal's requests: its sbi lookup asks for 1 result, and other searches for
+            # its default page size of 100
+            examples:
+              sbi:
+                summary: 'An SBI, as the DAL looks up an organisation (200)'
+                value:
+                  searchFieldType: 'SBI'
+                  primarySearchPhrase: '800000000'
+                  offset: 0
+                  limit: 1
+              businessName:
+                summary: 'The start of a business name (200)'
+                value:
+                  searchFieldType: 'BUSINESS_NAME'
+                  primarySearchPhrase: 'Farm'
+                  offset: 0
+                  limit: 100
+              postcode:
+                summary: 'A business postcode (200)'
+                value:
+                  searchFieldType: 'BUSINESS_POSTCODE'
+                  primarySearchPhrase: 'AB12 3CD'
+                  offset: 0
+                  limit: 100
+              vendorNumber:
+                summary: 'A vendor number (200)'
+                value:
+                  searchFieldType: 'VENDOR_NUMBER'
+                  primarySearchPhrase: '123456'
+                  offset: 0
+                  limit: 100
+              traderNumber:
+                summary: 'A trader number (200)'
+                value:
+                  searchFieldType: 'TRADER_NUMBER'
+                  primarySearchPhrase: '654321'
+                  offset: 0
+                  limit: 100
+              crn:
+                summary: "A person's CRN, which finds nothing (200)"
+                value:
+                  searchFieldType: 'CUSTOMER_REFERENCE'
+                  primarySearchPhrase: '9111111100'
+                  offset: 0
+                  limit: 100
+              sbiTooShort:
+                summary: 'An SBI that is too short (400 "HTTP 400 Bad Request")'
+                value:
+                  searchFieldType: 'SBI'
+                  primarySearchPhrase: '80000000'
+                  offset: 0
+                  limit: 1
+              noSearchPhrase:
+                summary: 'No primarySearchPhrase (logged 500)'
+                value:
+                  searchFieldType: 'SBI'
+                  offset: 0
+                  limit: 1
       responses:
         '200':
           description: 'Returns a list of Organisations with a paging object.'
@@ -115,15 +174,46 @@ paths:
                 required:
                   - '_data'
                   - '_page'
+                additionalProperties: false
         '400':
           description: >
-            The `primarySearchPhrase` is shorter than the minimum length for the selected `searchFieldType`, or the `searchFieldType` is not recognised.
+            "Unable to process JSON" for broken JSON, a body that isn't an object, an unknown or empty
+            `searchFieldType`, an object or array search phrase, or an `offset` or `limit` that can't be
+            read as an int32 (a boolean, a string that isn't a whole number, or a value out of range; a
+            decimal number is rounded down) (checked first); otherwise "HTTP 400 Bad Request" for a
+            `primarySearchPhrase` shorter than the minimum length for the `searchFieldType`, or a
+            content-type that isn't a media type (not one slash, or a multipart type without a
+            boundary), which is checked before the body.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/BadRequest'
+        '415':
+          description: >
+            The content-type is missing, or isn't one upstream reads as JSON: a subtype of `json`, in
+            any case (so `text/json` too), or ending with `+json`, or `javascript`, `x-javascript` or
+            `x-json`, in lowercase.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 415
+                  message:
+                    type: string
+                    example: 'HTTP 415 Unsupported Media Type'
         '500':
-          description: 'Internal server error, or only `searchFieldType` was provided.'
+          description: >
+            A logged error for an empty or null body, or a missing or null `searchFieldType` or
+            `primarySearchPhrase`; or "HTTP 500 Internal Server Error" for a negative `limit`, an
+            `offset` that makes the page number negative, a page that starts past the results of an SBI,
+            vendor number or trader number search, or a phrase over 32766 UTF-8 bytes for a business
+            name or trader number, or 32767 for a business postcode (the other types have no limit,
+            though a vendor number search slows with its length, and upstream times out after about 30
+            seconds, with a logged error: with ASCII, between 18000 and 20000 characters; the mock
+            doesn't time out).
           content:
             application/json:
               schema:
@@ -998,11 +1088,138 @@ components:
     SearchRequestBody:
       type: object
       description: >
-        Search for an organisation by one of the options. The required length of `primarySearchPhrase` depends on the chosen `searchFieldType`:
-          - `SBI` - the full 9-digit SBI; returns 0 or 1 results.
-          - `BUSINESS_NAME` - partial business name, at least 2 characters; returns 0 or more results.
-          - `BUSINESS_POSTCODE` - full business postcode, at least 5 characters; returns 0 or more results.
+        Search for an organisation by one of the options. The `searchFieldType` ignores case and the
+        space around it. A number or boolean `primarySearchPhrase` is read as text, as written in the
+        request (so `1e8` is 3 characters). The required length of `primarySearchPhrase` depends on the
+        chosen `searchFieldType`:
+          - `SBI` - the full 9-digit SBI, or one of the organisation's additional SBIs; returns 0 or 1 results.
+          - `BUSINESS_NAME` - the start of the business name, ignoring case, at least 2 characters;
+            returns 0 or more results.
+          - `BUSINESS_POSTCODE` - full business postcode, at least 5 characters, ignoring case and spaces;
+            returns 0 or more results.
+          - `VENDOR_NUMBER` and `TRADER_NUMBER` - the start of the vendor or trader number, comparing
+            case, at least 6 characters; returns 0 or more results.
+          - `CUSTOMER_REFERENCE`, `PERSONAL_IDENTIFIER`, `CUSTOMER_NAME` and `CUSTOMER_POSTCODE` - the
+            person search's types, with that search's lengths (10, 9, 1 and 5 characters), are
+            accepted but always return 0 results.
+        Results are sorted by `name`, comparing characters exactly (so capitals first). Upstream's
+        order for the same name depends on the search (the same search gives the same order each time,
+        but a different phrase can order them differently), so no field matches it; the mock uses `id`.
+        An SBI, vendor number or trader number search ignores the page details: it returns the page's
+        results as page 0, with a `size` of the results returned and 1 page, and a page that starts
+        past the results returns a 500. A search by the person search's types returns no results as
+        page 0, with a `size` of 0 and 1 page.
+      properties:
+        secondarySearchPhrase:
+          type: [string, number, boolean, 'null']
+          description: 'Ignored.'
+        offset:
+          type: [integer, 'null']
+          format: int32
+          minimum: 0
+          # upstream rejects a larger offset with 400 "Unable to process JSON"
+          maximum: 2147483647 # sfd-id-check: allow - largest int32
+          description: >
+            The index of the first result wanted. The page returned is `offset` divided by the page size,
+            rounded down, so an offset inside a page returns the whole page.
+        limit:
+          type: [integer, 'null']
+          format: int32
+          minimum: 0
+          maximum: 100
+          description: >
+            The page size, from 1 to 100; 0, null or over 100 gives the default of 20. A negative limit
+            returns a 500.
       oneOf:
+        - title: 'Search by CRN (finds nothing)'
+          properties:
+            searchFieldType:
+              type: string
+              enum:
+                - 'CUSTOMER_REFERENCE'
+            primarySearchPhrase:
+              oneOf:
+                - type: string
+                  minLength: 10
+                - type: integer
+                  format: int64
+                  minimum: 1000000000 # sfd-id-check: allow - validation minimum
+          required:
+            - 'searchFieldType'
+            - 'primarySearchPhrase'
+        - title: 'Search by personal identifier (finds nothing)'
+          properties:
+            searchFieldType:
+              type: string
+              enum:
+                - 'PERSONAL_IDENTIFIER'
+            primarySearchPhrase:
+              oneOf:
+                - type: string
+                  minLength: 9
+                - type: integer
+                  format: int64
+                  minimum: 100000000 # sfd-id-check: allow - validation minimum
+          required:
+            - 'searchFieldType'
+            - 'primarySearchPhrase'
+        - title: 'Search by customer name (finds nothing)'
+          properties:
+            searchFieldType:
+              type: string
+              enum:
+                - 'CUSTOMER_NAME'
+            primarySearchPhrase:
+              type: [string, number, boolean]
+              minLength: 1
+          required:
+            - 'searchFieldType'
+            - 'primarySearchPhrase'
+        - title: 'Search by customer postcode (finds nothing)'
+          properties:
+            searchFieldType:
+              type: string
+              enum:
+                - 'CUSTOMER_POSTCODE'
+            primarySearchPhrase:
+              oneOf:
+                - type: string
+                  minLength: 5
+                - type: integer
+                  minimum: 10000
+          required:
+            - 'searchFieldType'
+            - 'primarySearchPhrase'
+        - title: 'Search by vendor number'
+          properties:
+            searchFieldType:
+              type: string
+              enum:
+                - 'VENDOR_NUMBER'
+            primarySearchPhrase:
+              oneOf:
+                - type: string
+                  minLength: 6
+                - type: integer
+                  minimum: 100000
+          required:
+            - 'searchFieldType'
+            - 'primarySearchPhrase'
+        - title: 'Search by trader number'
+          properties:
+            searchFieldType:
+              type: string
+              enum:
+                - 'TRADER_NUMBER'
+            primarySearchPhrase:
+              oneOf:
+                - type: string
+                  minLength: 6
+                - type: integer
+                  minimum: 100000
+          required:
+            - 'searchFieldType'
+            - 'primarySearchPhrase'
         - title: 'Search by SBI'
           properties:
             searchFieldType:
@@ -1015,12 +1232,6 @@ components:
                   minLength: 9
                 - type: integer
                   minimum: 100000000 # sfd-id-check: allow - validation minimum
-                  description: 'If the SBI is a number it must have at least 9 digits.'
-                  # This is because the upstream checks the character length of the number.
-                  # Unfortunately the upstream accepts any `number`, but this is the closest we can
-                  # replicate the type-space in this schema!
-                  # PAY ATTENTION when acceptance testing this schema against the upstream, as negative
-                  # numbers, rationals, and exponents will be flagged as false negatives!!!
           required:
             - 'searchFieldType'
             - 'primarySearchPhrase'
@@ -1034,8 +1245,9 @@ components:
               oneOf:
                 - type: string
                   minLength: 2
-                - type: integer
+                - type: number
                   minimum: 10
+                - type: boolean
           required:
             - 'searchFieldType'
             - 'primarySearchPhrase'
@@ -1054,17 +1266,6 @@ components:
           required:
             - 'searchFieldType'
             - 'primarySearchPhrase'
-      examples:
-        - searchFieldType: 'SBI'
-          primarySearchPhrase: '800000000'
-        - searchFieldType: 'SBI'
-          primarySearchPhrase: '811111111'
-        - searchFieldType: 'SBI'
-          primarySearchPhrase: '822222222'
-        - searchFieldType: 'BUSINESS_NAME'
-          primarySearchPhrase: 'Farm'
-        - searchFieldType: 'BUSINESS_POSTCODE'
-          primarySearchPhrase: 'AB12 3CD'
     OrganisationCreateRequest:
       # NOTE: unknown fields are accepted and ignored
       # NOTE: alternatives use oneOf, not a list of types, as schemathesis may otherwise generate a
@@ -1667,7 +1868,8 @@ components:
         name:
           type: string
         sbi:
-          type: integer
+          # note: null for some organisations (74 of about 16,000 search results seen upstream)
+          type: [integer, 'null']
           format: 'int64'
         additionalSbiIds:
           type: array

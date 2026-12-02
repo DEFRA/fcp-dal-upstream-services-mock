@@ -69,7 +69,10 @@ usage() {
   echo "                  CONTRACT_BANK_FRN, CONTRACT_BANK_CRN (one linked record)"
   echo "  authenticate:   CONTRACT_AUTH_CRNS"
   echo "  land:           CONTRACT_LAND_ORG_ID, CONTRACT_LAND_SHEET_ID, CONTRACT_LAND_PARCEL_ID"
-  echo "  organisation:   CONTRACT_ORG_IDS, CONTRACT_ORG_SEARCH_SBIS (3), CONTRACT_ORG_SEARCH_POSTCODE"
+  echo "  organisation:   CONTRACT_ORG_IDS, CONTRACT_ORG_SEARCH_SBIS (one search each),"
+  echo "                  CONTRACT_ORG_SEARCH_NAME, CONTRACT_ORG_SEARCH_POSTCODE,"
+  echo "                  CONTRACT_ORG_SEARCH_VENDOR_NUMBER, CONTRACT_ORG_SEARCH_TRADER_NUMBER; each"
+  echo "                  search value you set must find an organisation upstream"
   echo "  person:         CONTRACT_PERSON_IDS, CONTRACT_PERSON_SEARCH_CRNS (one search each),"
   echo "                  CONTRACT_PERSON_SEARCH_PERSONAL_ID, CONTRACT_PERSON_SEARCH_SURNAME,"
   echo "                  CONTRACT_PERSON_SEARCH_POSTCODE; each search value you set must find"
@@ -95,8 +98,27 @@ usage() {
 : "${CONTRACT_LAND_SHEET_ID:=SS7607}"
 : "${CONTRACT_LAND_PARCEL_ID:=9466}"
 : "${CONTRACT_ORG_IDS:=8600001,8600002,8600003}"
+# the organisation search values the caller set, which upstream must find matching organisations for
+# (the defaults below are made up, so they are only checked for a 200)
+ORG_SEARCH_EXPECTED=$( jq -cn \
+  --arg sbis "${CONTRACT_ORG_SEARCH_SBIS-}" \
+  --arg name "${CONTRACT_ORG_SEARCH_NAME-}" \
+  --arg postcode "${CONTRACT_ORG_SEARCH_POSTCODE-}" \
+  --arg vendor "${CONTRACT_ORG_SEARCH_VENDOR_NUMBER-}" \
+  --arg trader "${CONTRACT_ORG_SEARCH_TRADER_NUMBER-}" \
+  '{
+    SBI: ($sbis | split(",") | map(gsub("^\\s+|\\s+$"; ""))),
+    BUSINESS_NAME: [$name],
+    BUSINESS_POSTCODE: [$postcode],
+    VENDOR_NUMBER: [$vendor],
+    TRADER_NUMBER: [$trader]
+  } | map_values(map(select(. != "")))' )
+export ORG_SEARCH_EXPECTED
 : "${CONTRACT_ORG_SEARCH_SBIS:=850000001,850000002,850000003}"
+: "${CONTRACT_ORG_SEARCH_NAME:=Farm}"
 : "${CONTRACT_ORG_SEARCH_POSTCODE:=TE1 2ST}"
+: "${CONTRACT_ORG_SEARCH_VENDOR_NUMBER:=123456}"
+: "${CONTRACT_ORG_SEARCH_TRADER_NUMBER:=654321}"
 : "${CONTRACT_PERSON_IDS:=9500001,9500002,9500003}"
 # a personId that doesn't exist upstream, checked before it is used
 : "${CONTRACT_MISSING_PERSON_ID:=99999999}"
@@ -264,16 +286,29 @@ case "$1" in
     export ORG_IDS=$( contract_list "${CONTRACT_ORG_IDS}" )
     export ORG_ID_STRINGS=$( contract_list "${CONTRACT_ORG_IDS}" string )
     export ORG_SEARCH_SBIS=$( contract_list "${CONTRACT_ORG_SEARCH_SBIS}" string )
-    export CONTRACT_ORG_SEARCH_POSTCODE
+    export CONTRACT_ORG_SEARCH_NAME CONTRACT_ORG_SEARCH_POSTCODE CONTRACT_ORG_SEARCH_VENDOR_NUMBER CONTRACT_ORG_SEARCH_TRADER_NUMBER
     mutations='. |
 del(.paths["/organisation/{organisationId}/deactivate"], .paths["/organisation/{organisationId}/reactivate"]) |
 .paths["/organisation/{organisationId}"].get.parameters[0].schema.examples = env(ORG_IDS) |
 .paths["/authorisation/organisation/{organisationId}"].get.parameters[0].schema.examples = env(ORG_ID_STRINGS) |
-.components.schemas.SearchRequestBody.examples[0].primarySearchPhrase = env(ORG_SEARCH_SBIS)[0] |
-.components.schemas.SearchRequestBody.examples[1].primarySearchPhrase = env(ORG_SEARCH_SBIS)[1] |
-.components.schemas.SearchRequestBody.examples[2].primarySearchPhrase = env(ORG_SEARCH_SBIS)[2] |
-.components.schemas.SearchRequestBody.examples[3].primarySearchPhrase = "Wood" |
-.components.schemas.SearchRequestBody.examples[4].primarySearchPhrase = strenv(CONTRACT_ORG_SEARCH_POSTCODE)'
+.paths["/organisation/search"].post.requestBody.content["application/json"].examples |= (
+  .sbi.value.primarySearchPhrase = env(ORG_SEARCH_SBIS)[0] |
+  .businessName.value.primarySearchPhrase = strenv(CONTRACT_ORG_SEARCH_NAME) |
+  .postcode.value.primarySearchPhrase = strenv(CONTRACT_ORG_SEARCH_POSTCODE) |
+  .vendorNumber.value.primarySearchPhrase = strenv(CONTRACT_ORG_SEARCH_VENDOR_NUMBER) |
+  .traderNumber.value.primarySearchPhrase = strenv(CONTRACT_ORG_SEARCH_TRADER_NUMBER) |
+  . as $examples | . + (
+    env(ORG_SEARCH_SBIS)[1:] | to_entries |
+      map(.value as $sbi | {"key": "sbi" + ((.key + 2) | tostring), "value": ($examples.sbi | .value.primarySearchPhrase = $sbi)}) |
+      from_entries
+  )
+)'
+    # newer schemathesis versions drop request examples that don't match the request schema, so the
+    # search examples also get a pass of their own, with the request schema relaxed, letting the
+    # examples that upstream rejects be sent as they are. the main pass keeps the request schema,
+    # as it also generates searches
+    search_examples_operation='searchOrganisation'
+    search_examples_mutations='.paths["/organisation/search"].post.requestBody.content["application/json"].schema = {}'
     # These write upstream, so they only get the examples phase: the coverage phase makes up its
     # own boundary IDs, fuzzing sends random ones and stateful sends real orgIds from other
     # responses, none of which is safe against a real KITS env. Running from docker against the
@@ -480,6 +515,7 @@ if [ "${gateway}" = "kits-internal" ]; then # KITS internal gateway
       -e CONTRACT_WRITE_PERSON_ID \
       -e CONTRACT_MISSING_PERSON_ID \
       -e PERSON_SEARCH_EXPECTED \
+      -e ORG_SEARCH_EXPECTED \
       schemathesis/schemathesis:stable \
         --config-file /tmp/schemathesis.toml \
         run "${SCHEMA_FILE:-/tmp/schema.json}" \

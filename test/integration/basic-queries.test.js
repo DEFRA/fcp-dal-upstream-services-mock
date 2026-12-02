@@ -365,6 +365,8 @@ describe('Basic queries for faked routes', () => {
     })
   })
 
+  // organisation and person search follow upstream, see test/integration/routes/kits-v1/organisation/search.test.js
+  // and test/integration/routes/kits-v1/person/search.test.js
   describe('Search routes', () => {
     const search = (url, searchFieldType, primarySearchPhrase) =>
       mockServer.inject({
@@ -372,78 +374,6 @@ describe('Basic queries for faked routes', () => {
         url,
         payload: { searchFieldType, primarySearchPhrase }
       })
-
-    describe('/organisation/search', () => {
-      test.each([
-        ['SBI', '810000000'],
-        ['BUSINESS_NAME', 'fArM'], // partial match, ignoring case
-        ['BUSINESS_POSTCODE', 'ab123cd'] // full match, ignoring case and whitespace
-      ])(
-        'Should find the organisation by %s',
-        async (searchFieldType, primarySearchPhrase) => {
-          const response = await search(
-            '/extapi/organisation/search',
-            searchFieldType,
-            primarySearchPhrase
-          )
-          expect(response.statusCode).toBe(200)
-          const json = JSON.parse(response.payload)
-          expect(json._data).toHaveLength(1)
-          expect(json._data[0]).toEqual(
-            expect.objectContaining({
-              id: 9100000,
-              sbi: 810000000,
-              name: 'Blue Barn Farm',
-              address: expect.objectContaining({ postalCode: 'AB12 3CD' })
-            })
-          )
-          expect(json._page).toEqual(
-            expect.objectContaining({ numberOfElements: 1, totalElements: 1 })
-          )
-        }
-      )
-
-      test('Should return empty results when nothing matches', async () => {
-        const response = await search(
-          '/extapi/organisation/search',
-          'SBI',
-          '899999999'
-        )
-        expect(response.statusCode).toBe(200)
-        const json = JSON.parse(response.payload)
-        expect(json._data).toEqual([])
-        expect(json._page).toEqual(
-          expect.objectContaining({ numberOfElements: 0, totalElements: 0 })
-        )
-      })
-
-      test('Should reject an unrecognised searchFieldType', async () => {
-        const response = await search(
-          '/extapi/organisation/search',
-          'NOT_A_TYPE',
-          '810000000'
-        )
-        expect(response.statusCode).toBe(400)
-      })
-
-      test('Should error when only searchFieldType is provided', async () => {
-        const response = await search(
-          '/extapi/organisation/search',
-          'SBI',
-          undefined
-        )
-        expect(response.statusCode).toBe(500)
-      })
-
-      test('Should reject a too-short primarySearchPhrase', async () => {
-        const response = await search(
-          '/extapi/organisation/search',
-          'SBI',
-          '12345678'
-        )
-        expect(response.statusCode).toBe(400)
-      })
-    })
 
     describe('/person/search', () => {
       test.each([
@@ -521,61 +451,6 @@ describe('Basic queries for faked routes', () => {
         )
         expect(response.statusCode).toBe(400)
       })
-    })
-
-    describe('pagination', () => {
-      const pagedSearch = (
-        url,
-        searchFieldType,
-        primarySearchPhrase,
-        offset,
-        limit
-      ) =>
-        mockServer.inject({
-          method: 'POST',
-          url,
-          payload: { searchFieldType, primarySearchPhrase, offset, limit }
-        })
-
-      // person search paging follows upstream, see test/integration/routes/kits-v1/person/search.test.js
-      test.each([['/extapi/organisation/search', 'BUSINESS_NAME', 'and']])(
-        'slices %s by offset and limit',
-        async (url, searchFieldType, primarySearchPhrase) => {
-          const all = JSON.parse(
-            (
-              await pagedSearch(
-                url,
-                searchFieldType,
-                primarySearchPhrase,
-                0,
-                1000
-              )
-            ).payload
-          )._data
-          expect(all.length).toBeGreaterThan(2)
-
-          const offset = 2
-          const limit = 2
-          const response = await pagedSearch(
-            url,
-            searchFieldType,
-            primarySearchPhrase,
-            offset,
-            limit
-          )
-          expect(response.statusCode).toBe(200)
-          const json = JSON.parse(response.payload)
-
-          expect(json._data).toEqual(all.slice(offset, offset + limit))
-          expect(json._page).toEqual({
-            number: 1,
-            size: limit,
-            totalPages: Math.ceil(all.length / limit),
-            numberOfElements: json._data.length,
-            totalElements: all.length
-          })
-        }
-      )
     })
   })
 

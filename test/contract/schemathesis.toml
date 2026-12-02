@@ -12,9 +12,40 @@
 include-path = "/organisation/search"
 include-method = "POST"
 
-# Skip: upstream accepts invalid search phrases.
-# e.g. searchFieldType "SBI" with primarySearchPhrase "123" is invalid (needs >=9 chars) but 200s.
+# Skip: upstream accepts requests the schema rejects. As for the person search, it treats a limit over
+# 100 as the default of 20, truncates a decimal offset or limit, and treats a negative offset that
+# rounds to page 0 (e.g. -1 with a limit of 20) as page 0; and it measures a number phrase as it is
+# written, so e.g. -12345678 and 12345.678 are long enough to be SBIs. Each was checked against KITS
+# upgrade directly. A run against KITS with this check enabled passed, but only because it didn't
+# happen to generate any of them.
+#
+# Not emulated: a content-type parameter without a value (e.g. `application/json; x`) gets an HTML
+# 400 page from upstream's web server, before the search runs; the mock ignores it.
+#
+# Not emulated: a vendor or trader number search also returns an organisation whose number doesn't
+# start with the phrase (for each of 40 vendor numbers searched, one organisation besides the
+# match; for 5 of 6 trader numbers, one without a trader number). It's the same organisation each
+# time for a given match, and it's found by any start of the match's vendor number, ignoring case
+# (so a lowercased vendor number finds only it). It isn't linked back: searching by its own vendor
+# number doesn't return the match. No field of it holds the phrase, nested ones included, and it
+# doesn't share the match's name, postcode or people, so whatever links them isn't in the API's
+# responses and the mock can't reproduce it. The mock returns only organisations whose vendor or
+# trader number starts with the phrase, comparing case.
+#
+# Not emulated: upstream's order for organisations with the same name depends on the search. The
+# same search gives the same order each time, but for 21 of 24 groups of 3 or more, searching by
+# the exact name gave a different order than a shorter prefix did, and no field of the results or
+# the organisation details matched the order of more than 8 of 40 groups. The mock uses id.
+#
+# Not emulated: a vendor number search slows with the phrase's length (about 1.5 ms a character),
+# and upstream times out with a logged 500 after about 30 seconds: twice, 18000 ASCII characters
+# gave a 200 in about 28 seconds and 20000 a 500. The mock has no limit for vendor numbers.
 [operations.checks.negative_data_rejection]
+enabled = false
+
+# Some request examples are ones upstream rejects, which schemathesis sends as valid data.
+# Replaced by search_examples in hooks.py, which expects their exact responses.
+[operations.checks.positive_data_acceptance]
 enabled = false
 
 [[operations]]
@@ -33,8 +64,9 @@ include-method = "POST"
 # characters of the 26 longer vendor numbers, and each trader number as a vendor number). In this
 # repo's OAS files, the DAL and the Bruno collections, vendor and trader numbers are only fields of
 # an organisation, and the test person is linked to the organisations 8 of those vendor numbers came
-# from, so how VENDOR_NUMBER and TRADER_NUMBER searches match couldn't be confirmed. The mock
-# returns the people of organisations whose vendor or trader number starts with the phrase.
+# from, so how VENDOR_NUMBER and TRADER_NUMBER searches match couldn't be confirmed (the
+# organisation search does find organisations by them). The mock returns the people of
+# organisations whose vendor or trader number starts with the phrase.
 #
 # Upstream also accepts the organisation search's types (SBI, BUSINESS_NAME and BUSINESS_POSTCODE),
 # with that search's phrase lengths, but found nobody by them, even by the SBI, name and postcode of
@@ -44,7 +76,7 @@ include-method = "POST"
 enabled = false
 
 # Some request examples are ones upstream rejects, which schemathesis sends as valid data.
-# Replaced by person_search_examples in hooks.py, which expects their exact responses.
+# Replaced by search_examples in hooks.py, which expects their exact responses.
 [operations.checks.positive_data_acceptance]
 enabled = false
 
