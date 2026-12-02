@@ -241,8 +241,9 @@ const centroidInBbox = (geometry, [minX, minY, maxX, maxY]) => {
  * @param {number[]} [options.bbox] - Only parcels whose centroid is in this box, as
  * [minX, minY, maxX, maxY] in BNG (EPSG:27700) metres (see centroidInBbox). Omitted or all
  * zeros means every parcel
- * @returns {{features: Array<object>}} One GeoJSON feature per parcel, with sheetId and
- * parcelId in its properties and area and pendingDigitisation as strings
+ * @returns {{type: 'FeatureCollection', features: Array<object>}} A GeoJSON
+ * FeatureCollection with one feature per parcel, with sheetId and parcelId in its properties
+ * and area and pendingDigitisation as strings
  */
 export const retrieveParcelGeometries = (orgId, { group, bbox } = {}) => {
   const parcels = retrieveParcelsInGroup(orgId, group)
@@ -251,6 +252,7 @@ export const retrieveParcelGeometries = (orgId, { group, bbox } = {}) => {
       ? parcels
       : parcels.filter((parcel) => centroidInBbox(parcel.geometry, bbox))
   return {
+    type: 'FeatureCollection',
     features: inBbox.map((parcel) => ({
       id: parcel.id,
       type: 'Feature',
