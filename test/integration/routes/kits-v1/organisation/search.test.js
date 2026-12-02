@@ -130,7 +130,7 @@ describe('POST /organisation/search', () => {
 
     it.each([
       ['CUSTOMER_REFERENCE', '9100000000'],
-      ['PERSONAL_IDENTIFIER', '910000001'], // sfd-id-check: allow - personal identifier
+      ['PERSONAL_IDENTIFIER', '812345678'],
       ['CUSTOMER_NAME', 'Searchington'],
       ['CUSTOMER_POSTCODE', 'AB12 3CD']
     ])(
