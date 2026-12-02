@@ -321,6 +321,7 @@ describe('Land routes', () => {
       })
       expect(statusCode).toBe(200)
       expect(result).toEqual({
+        type: 'FeatureCollection',
         features: expect.arrayContaining([
           expect.objectContaining({
             id: 7386091,
