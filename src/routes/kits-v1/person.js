@@ -1,7 +1,6 @@
 import Boom from '@hapi/boom'
 import { createLogger } from '../../common/helpers/logging/logger.js'
 import { config } from '../../config.js'
-import { paginate } from '../../factories/common.js'
 import {
   crnToPersonId,
   personIdToDigitalContactPartyId
@@ -18,19 +17,24 @@ import {
   unlockPerson,
   updatePerson
 } from '../../factories/person/person.factory.js'
-import { checkSearchPhrase } from '../../utils/shared-datatypes.js'
 import { createPayloadValidator } from '../../utils/validatePayload.js'
 
 const logger = createLogger('person.route')
 
-// `primarySearchPhrase` constraints for each searchFieldType
-const searchFieldTypes = {
-  CUSTOMER_REFERENCE: { minLength: 10, minNumber: 1000000000 }, // sfd-id-check: allow - validation minimum
-  PERSONAL_IDENTIFIER: { minLength: 9, minNumber: 100000000 }, // sfd-id-check: allow - validation minimum
-  CUSTOMER_NAME: { minLength: 1, allowBoolean: true },
-  CUSTOMER_POSTCODE: { minLength: 5, minNumber: 10000 },
-  VENDOR_NUMBER: { minLength: 6, minNumber: 100000 },
-  TRADER_NUMBER: { minLength: 6, minNumber: 100000 }
+// the shortest `primarySearchPhrase` upstream accepts for each searchFieldType, compared as
+// text, as upstream reads a number or boolean phrase as text
+const searchPhraseMinLengths = {
+  CUSTOMER_REFERENCE: 10,
+  PERSONAL_IDENTIFIER: 9,
+  CUSTOMER_NAME: 1,
+  CUSTOMER_POSTCODE: 5,
+  VENDOR_NUMBER: 6,
+  TRADER_NUMBER: 6,
+  // upstream also takes the organisation search's types, with that search's lengths, but finds
+  // nobody by them
+  SBI: 9,
+  BUSINESS_NAME: 2,
+  BUSINESS_POSTCODE: 5
 }
 
 const mapPersonToSearchResult = ({
@@ -51,7 +55,8 @@ const mapPersonToSearchResult = ({
   personalIdentifiers,
   nationalInsuranceNumber: nationalInsuranceNumber || null,
   customerReference: customerReferenceNumber,
-  email,
+  // upstream returns an empty string for a person without an email address
+  email: email ?? '',
   locked,
   deactivated
 })
@@ -296,6 +301,97 @@ const internalServerError = (h) =>
 const checkDigitalContactPartyId = (request) =>
   checkPathId(request, 'digitalContactPartyId')
 
+// the longest phrases, in utf-8 bytes, upstream can search with before it returns a 500. a name
+// search's surname and first name phrases have one byte less; vendor and trader number searches
+// have no limit (none up to 65535 bytes), nor do the organisation search's types (none up to
+// 40000 bytes)
+const SEARCH_PHRASE_MAX_BYTES = 32767
+const searchPhraseMaxBytes = {
+  CUSTOMER_REFERENCE: SEARCH_PHRASE_MAX_BYTES,
+  PERSONAL_IDENTIFIER: SEARCH_PHRASE_MAX_BYTES,
+  CUSTOMER_NAME: SEARCH_PHRASE_MAX_BYTES - 1,
+  CUSTOMER_POSTCODE: SEARCH_PHRASE_MAX_BYTES
+}
+
+const SEARCH_DEFAULT_PAGE_SIZE = 20
+const SEARCH_MAX_PAGE_SIZE = 100
+
+// upstream sorts search results by full name, comparing characters exactly (so capitals first),
+// then by id (or crn, which gave the same order for every tie seen)
+const byFullName = (a, b) => {
+  if (a.fullName === b.fullName) {
+    return a.id - b.id
+  }
+  return a.fullName < b.fullName ? -1 : 1
+}
+
+const isSearchInt = (value) =>
+  Number.isFinite(value) &&
+  Math.trunc(value) >= INT32_MIN &&
+  Math.trunc(value) <= INT32_MAX
+
+// upstream reads offset and limit as int32s: a number is truncated, a string must be a whole
+// number (padding and a sign allowed), and an empty string or null is missing
+const parseSearchInt = (value) => {
+  if (value == null || value === '') {
+    return { value: null }
+  }
+  if (typeof value === 'number') {
+    return isSearchInt(value) ? { value: Math.trunc(value) } : undefined
+  }
+  if (typeof value === 'string' && /^\s*[+-]?\d+\s*$/.test(value)) {
+    const number = Number(value)
+    return isSearchInt(number) ? { value: number } : undefined
+  }
+  return undefined
+}
+
+const isTextValue = (value) =>
+  value == null || ['string', 'number', 'boolean'].includes(typeof value)
+
+// returns the body with a known searchFieldType and int offset and limit, null for an empty or
+// null body, or undefined when upstream can't map it
+const parseSearchBody = (payload) => {
+  const text = payload?.toString() ?? ''
+  if (!text.trim()) {
+    return null
+  }
+  let body
+  try {
+    body = JSON.parse(text)
+  } catch {
+    return undefined
+  }
+  if (body === null) {
+    return null
+  }
+  if (!isPlainObject(body)) {
+    return undefined
+  }
+  const { searchFieldType, primarySearchPhrase, secondarySearchPhrase } = body
+  // upstream ignores the case of the searchFieldType, and the space around it
+  const fieldType =
+    typeof searchFieldType === 'string'
+      ? searchFieldType.trim().toUpperCase()
+      : searchFieldType
+  const offset = parseSearchInt(body.offset)
+  const limit = parseSearchInt(body.limit)
+  const mappable =
+    (fieldType == null || Object.hasOwn(searchPhraseMinLengths, fieldType)) &&
+    isTextValue(primarySearchPhrase) &&
+    isTextValue(secondarySearchPhrase) &&
+    offset &&
+    limit
+  return mappable
+    ? {
+        ...body,
+        searchFieldType: fieldType,
+        offset: offset.value,
+        limit: limit.value
+      }
+    : undefined
+}
+
 export const person = [
   {
     method: 'GET',
@@ -429,19 +525,69 @@ export const person = [
   {
     method: 'POST',
     path: '/person/search',
+    options: { payload: { parse: false } },
     handler: async (request, h) => {
-      const { searchFieldType, searchPhrase } = checkSearchPhrase(
-        request,
-        searchFieldTypes
-      )
-      const { offset, limit } = request.payload
+      if (!isJsonContentType(request)) {
+        return h
+          .response({ code: 415, message: 'HTTP 415 Unsupported Media Type' })
+          .code(415)
+      }
+      const body = parseSearchBody(request.payload)
+      if (body === undefined) {
+        return unableToProcessJson(h)
+      }
+      if (body?.searchFieldType == null || body.primarySearchPhrase == null) {
+        throw Boom.internal(
+          'missing searchFieldType or primarySearchPhrase',
+          request
+        )
+      }
+      const { searchFieldType, offset, limit } = body
+      const phrase = `${body.primarySearchPhrase}`
+      if (phrase.length < searchPhraseMinLengths[searchFieldType]) {
+        throw Boom.badRequest(
+          `bad primarySearchPhrase: ${phrase}, it must comprise ` +
+            `${searchPhraseMinLengths[searchFieldType]} or more characters`,
+          request
+        )
+      }
+      const secondaryPhrase =
+        body.secondarySearchPhrase == null
+          ? ''
+          : `${body.secondarySearchPhrase}`
+      const maxBytes = searchPhraseMaxBytes[searchFieldType] ?? Infinity
+      const tooLong = (text) => Buffer.byteLength(text) > maxBytes
+      if (
+        limit < 0 ||
+        tooLong(phrase) ||
+        (searchFieldType === 'CUSTOMER_NAME' && tooLong(secondaryPhrase))
+      ) {
+        return internalServerError(h)
+      }
+      const size =
+        limit >= 1 && limit <= SEARCH_MAX_PAGE_SIZE
+          ? limit
+          : SEARCH_DEFAULT_PAGE_SIZE
+      // || 0 turns the -0 of a small negative offset into 0
+      const page = Math.trunc((offset ?? 0) / size) || 0
+      if (page < 0) {
+        return internalServerError(h)
+      }
 
-      const matches = searchPeople(searchFieldType, searchPhrase)
-      const { data, page } = paginate(matches, offset, limit)
+      const matches = searchPeople(searchFieldType, phrase, secondaryPhrase)
+        .map(mapPersonToSearchResult)
+        .sort(byFullName)
+      const data = matches.slice(page * size, (page + 1) * size)
 
       return h.response({
-        _data: data.map(mapPersonToSearchResult),
-        _page: page
+        _data: data,
+        _page: {
+          number: page,
+          size,
+          totalPages: Math.ceil(matches.length / size),
+          numberOfElements: data.length,
+          totalElements: matches.length
+        }
       })
     }
   },

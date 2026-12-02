@@ -70,9 +70,11 @@ usage() {
   echo "  authenticate:   CONTRACT_AUTH_CRNS"
   echo "  land:           CONTRACT_LAND_ORG_ID, CONTRACT_LAND_SHEET_ID, CONTRACT_LAND_PARCEL_ID"
   echo "  organisation:   CONTRACT_ORG_IDS, CONTRACT_ORG_SEARCH_SBIS (3), CONTRACT_ORG_SEARCH_POSTCODE"
-  echo "  person:         CONTRACT_PERSON_IDS, CONTRACT_PERSON_SEARCH_CRNS (3),"
+  echo "  person:         CONTRACT_PERSON_IDS, CONTRACT_PERSON_SEARCH_CRNS (one search each),"
   echo "                  CONTRACT_PERSON_SEARCH_PERSONAL_ID, CONTRACT_PERSON_SEARCH_SURNAME,"
-  echo "                  CONTRACT_PERSON_SEARCH_POSTCODE"
+  echo "                  CONTRACT_PERSON_SEARCH_POSTCODE; each search value you set must find"
+  echo "                  someone upstream; the first of CONTRACT_ORG_SEARCH_SBIS is also searched"
+  echo "                  for as a person, and must find nobody"
   echo "  siti-agri:      CONTRACT_SITI_SBIS (applications and CPHs), CONTRACT_SITI_AGREEMENT_SBIS,"
   echo "                  CONTRACT_SITI_LAND_SHEETS, CONTRACT_SITI_LAND_PARCELS, CONTRACT_SITI_LAND_SBI"
   echo "  person-external: CONTRACT_SUMMARY_PERSON_ID (personId in the summary URL used to look up"
@@ -98,6 +100,20 @@ usage() {
 : "${CONTRACT_PERSON_IDS:=9500001,9500002,9500003}"
 # a personId that doesn't exist upstream, checked before it is used
 : "${CONTRACT_MISSING_PERSON_ID:=99999999}"
+# the person search values the caller set, which upstream must find matching people for (the
+# defaults below are made up, so they are only checked for a 200)
+PERSON_SEARCH_EXPECTED=$( jq -cn \
+  --arg crns "${CONTRACT_PERSON_SEARCH_CRNS-}" \
+  --arg personal_id "${CONTRACT_PERSON_SEARCH_PERSONAL_ID-}" \
+  --arg surname "${CONTRACT_PERSON_SEARCH_SURNAME-}" \
+  --arg postcode "${CONTRACT_PERSON_SEARCH_POSTCODE-}" \
+  '{
+    CUSTOMER_REFERENCE: ($crns | split(",") | map(gsub("^\\s+|\\s+$"; ""))),
+    PERSONAL_IDENTIFIER: [$personal_id],
+    CUSTOMER_NAME: [$surname],
+    CUSTOMER_POSTCODE: [$postcode]
+  } | map_values(map(select(. != "")))' )
+export PERSON_SEARCH_EXPECTED
 : "${CONTRACT_PERSON_SEARCH_CRNS:=9500001000,9500002000,9500003000}"
 : "${CONTRACT_PERSON_SEARCH_PERSONAL_ID:=910000001}" # sfd-id-check: allow - personal identifier
 : "${CONTRACT_PERSON_SEARCH_SURNAME:=Searchington}"
@@ -311,19 +327,35 @@ del(.paths["/organisation/{organisationId}/deactivate"], .paths["/organisation/{
     export PERSON_IDS=$( contract_list "${CONTRACT_PERSON_IDS}" )
     export PERSON_SEARCH_CRNS=$( contract_list "${CONTRACT_PERSON_SEARCH_CRNS}" string )
     export CONTRACT_PERSON_SEARCH_PERSONAL_ID CONTRACT_PERSON_SEARCH_SURNAME CONTRACT_PERSON_SEARCH_POSTCODE
+    # the sbi example searches people by an organisation's sbi, which upstream accepts but finds
+    # nobody by
+    export PERSON_SEARCH_SBI=$( contract_list "${CONTRACT_ORG_SEARCH_SBIS}" string )
     mutations='. |
 del(.paths["/person/{personId}/{email}/confirm"], .paths["/verify-email/{digitalContactPartyId}"]) |
 del(.paths["/person/{personId}/deactivate"], .paths["/person/create"]) |
 .paths["/person/{personId}/summary"].get.parameters[0].schema.examples = env(PERSON_IDS) |
 .paths["/organisation/person/{personId}/summary"].get.parameters[0].schema.examples = env(PERSON_IDS) |
-.components.schemas.SearchRequestBody.examples[0].primarySearchPhrase = env(PERSON_SEARCH_CRNS)[0] |
-.components.schemas.SearchRequestBody.examples[1].primarySearchPhrase = env(PERSON_SEARCH_CRNS)[1] |
-.components.schemas.SearchRequestBody.examples[2].primarySearchPhrase = env(PERSON_SEARCH_CRNS)[2] |
-.components.schemas.SearchRequestBody.examples[3].primarySearchPhrase = strenv(CONTRACT_PERSON_SEARCH_PERSONAL_ID) |
-.components.schemas.SearchRequestBody.examples[4].primarySearchPhrase = strenv(CONTRACT_PERSON_SEARCH_SURNAME) |
-.components.schemas.SearchRequestBody.examples[5].primarySearchPhrase = strenv(CONTRACT_PERSON_SEARCH_POSTCODE) |
-.components.schemas.SearchRequestBody.examples[6].primarySearchPhrase = "123456" |
-.components.schemas.SearchRequestBody.examples[7].primarySearchPhrase = "123456"'
+.paths["/person/search"].post.requestBody.content["application/json"].examples |= (
+  .crn.value.primarySearchPhrase = env(PERSON_SEARCH_CRNS)[0] |
+  .personalIdentifier.value.primarySearchPhrase = strenv(CONTRACT_PERSON_SEARCH_PERSONAL_ID) |
+  .surname.value.primarySearchPhrase = strenv(CONTRACT_PERSON_SEARCH_SURNAME) |
+  .postcode.value.primarySearchPhrase = strenv(CONTRACT_PERSON_SEARCH_POSTCODE) |
+  .sbi.value.primarySearchPhrase = env(PERSON_SEARCH_SBI)[0] |
+  . as $examples | . + (
+    env(PERSON_SEARCH_CRNS)[1:] | to_entries |
+      map(.value as $crn | {"key": "crn" + ((.key + 2) | tostring), "value": ($examples.crn | .value.primarySearchPhrase = $crn)}) |
+      from_entries
+  )
+)'
+    # the vendor and trader number examples are sent as they are: upstream found nobody for any
+    # organisation's vendor or trader number tried, so there is no value known to match (see
+    # schemathesis.toml)
+    # newer schemathesis versions drop request examples that don't match the request schema, so the
+    # search examples also get a pass of their own, with the request schema relaxed, letting the
+    # examples that upstream rejects be sent as they are. the main pass keeps the request schema,
+    # as it also generates searches
+    search_examples_operation='searchPerson'
+    search_examples_mutations='.paths["/person/search"].post.requestBody.content["application/json"].schema = {}'
     # These write upstream, so they only get the examples phase, as for the organisation schema
     write_operations='^(updatePersonDetails|lockPerson|unlockPerson)$'
     # NOTE: the write operations are only checked when CONTRACT_WRITE_PERSON_ID is set. The run will
@@ -416,6 +448,10 @@ esac
 # mutate target schema - NOTE: the use of `tee` is intentional!!
 yq eval -o=json -- "${mutations}" ${rootDir}/src/routes/${schema}-schema.oas.yml \
   | tee ./tmp/schema.json > /dev/null
+if [ -n "${search_examples_mutations}" ]; then
+  yq eval -o=json -- "${search_examples_mutations}" ./tmp/schema.json \
+    | tee ./tmp/search-examples-schema.json > /dev/null
+fi
 if [ -n "${missing_person_mutations}" ]; then
   yq eval -o=json -- "${missing_person_mutations}" ./tmp/schema.json \
     | tee ./tmp/missing-person-schema.json > /dev/null
@@ -443,6 +479,7 @@ if [ "${gateway}" = "kits-internal" ]; then # KITS internal gateway
       -e SCHEMATHESIS_HOOKS=hooks \
       -e CONTRACT_WRITE_PERSON_ID \
       -e CONTRACT_MISSING_PERSON_ID \
+      -e PERSON_SEARCH_EXPECTED \
       schemathesis/schemathesis:stable \
         --config-file /tmp/schemathesis.toml \
         run "${SCHEMA_FILE:-/tmp/schema.json}" \
@@ -482,6 +519,11 @@ if [ "${gateway}" = "kits-internal" ]; then # KITS internal gateway
       echo "Checking the operations that write upstream (examples phase only)..."
       run_kits_internal writes-vcr.yaml \
         --include-operation-id-regex "${write_operations}" --phases examples || result=1
+    fi
+    if [ -n "${search_examples_operation}" ]; then
+      echo "Checking ${search_examples_operation}'s request examples as written (examples phase only)..."
+      SCHEMA_FILE=/tmp/search-examples-schema.json run_kits_internal search-examples-vcr.yaml \
+        --include-operation-id "${search_examples_operation}" --phases examples || result=1
     fi
     echo "Checking the other operations (all phases)..."
     run_kits_internal reads-vcr.yaml --exclude-operation-id-regex "${write_operations}" || result=1

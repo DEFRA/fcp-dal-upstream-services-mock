@@ -21,9 +21,31 @@ enabled = false
 include-path = "/person/search"
 include-method = "POST"
 
-# Skip: upstream accepts invalid search phrases
-# e.g. searchFieldType "CUSTOMER_REFERENCE" with a phrase shorter than the 10-digit CRN still 200s.
+# Skip: upstream accepts requests the schema rejects. It reads a number or boolean phrase as text,
+# so e.g. a decimal phrase, or false as a postcode, is searched for rather than rejected; it treats
+# a limit over 100 as the default of 20; it truncates a decimal offset or limit; and it treats a
+# negative offset that rounds to page 0 (e.g. -1 with a limit of 20) as page 0. Checked against
+# KITS upgrade with this check enabled.
+#
+# Not emulated: upstream found nobody when searching by any organisation vendor or trader number
+# tried (all 95 distinct vendor and 6 trader numbers read from the details of 10 organisations
+# linked to the test person and 88 found by a name search, which may overlap; also the first 6
+# characters of the 26 longer vendor numbers, and each trader number as a vendor number). In this
+# repo's OAS files, the DAL and the Bruno collections, vendor and trader numbers are only fields of
+# an organisation, and the test person is linked to the organisations 8 of those vendor numbers came
+# from, so how VENDOR_NUMBER and TRADER_NUMBER searches match couldn't be confirmed. The mock
+# returns the people of organisations whose vendor or trader number starts with the phrase.
+#
+# Upstream also accepts the organisation search's types (SBI, BUSINESS_NAME and BUSINESS_POSTCODE),
+# with that search's phrase lengths, but found nobody by them, even by the SBI, name and postcode of
+# an organisation the test person is linked to. The OAS and the mock do the same, and the sbi request
+# example checks it.
 [operations.checks.negative_data_rejection]
+enabled = false
+
+# Some request examples are ones upstream rejects, which schemathesis sends as valid data.
+# Replaced by person_search_examples in hooks.py, which expects their exact responses.
+[operations.checks.positive_data_acceptance]
 enabled = false
 
 # ======================= END OF =======================

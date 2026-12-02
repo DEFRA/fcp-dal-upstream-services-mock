@@ -1,8 +1,9 @@
+import json
 import os
 import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
-from hooks import person_update_data_acceptance
+from hooks import person_search_examples, person_update_data_acceptance
 
 class PersonUpdateDataAcceptanceTest(unittest.TestCase):
   NOW = 1700000000000
@@ -204,3 +205,197 @@ class PersonUpdateDataAcceptanceTest(unittest.TestCase):
     # act / assert
     self.assertIs(self.check(), self.builtin_check.return_value)
     self.builtin_check.assert_called_once_with(self.ctx, self.response, self.case)
+
+
+class PersonSearchExamplesTest(unittest.TestCase):
+  CRN = "9500001000"
+  PERSONAL_ID = "812345678"
+
+  def setUp(self):
+    self.ctx = Mock()
+    self.case = SimpleNamespace(
+      method="POST",
+      operation=SimpleNamespace(path="/person/search"),
+      meta=SimpleNamespace(
+        phase=SimpleNamespace(name="examples"),
+        generation=SimpleNamespace(mode=SimpleNamespace(is_positive=True)),
+      ),
+      body={"searchFieldType": "CUSTOMER_REFERENCE", "primarySearchPhrase": self.CRN},
+    )
+    self.response = Mock(status_code=200)
+    self.respond_with([{"customerReference": self.CRN}])
+    self.builtin_check = self.enterContext(
+      patch("hooks.checks.positive_data_acceptance", create=True)
+    )
+    self.enterContext(patch.dict("hooks.os.environ", clear=True))
+    os.environ["PERSON_SEARCH_EXPECTED"] = json.dumps({
+      "CUSTOMER_REFERENCE": [self.CRN],
+      "PERSONAL_IDENTIFIER": [self.PERSONAL_ID],
+      "CUSTOMER_NAME": ["Smi"],
+      "CUSTOMER_POSTCODE": ["TE1 2ST"],
+    })
+
+  def respond_with(self, results, total=None):
+    self.response.json.return_value = {
+      "_data": results,
+      "_page": {"totalElements": len(results) if total is None else total},
+    }
+
+  def search(self, search_field_type, phrase):
+    self.case.body = {"searchFieldType": search_field_type, "primarySearchPhrase": phrase}
+
+  def check(self, case=None):
+    return person_search_examples(self.ctx, self.response, case or self.case)
+
+  def test_matching_results_pass(self):
+    for search_field_type, phrase, results in (
+        (" customer_reference ", self.CRN, [{"customerReference": self.CRN}]),
+        ("PERSONAL_IDENTIFIER", self.PERSONAL_ID, [{"personalIdentifiers": ["x", self.PERSONAL_ID]}]),
+        ("CUSTOMER_NAME", "Smi", [{"fullName": "A Smith"}, {"fullName": "B SMITHSON"}]),
+        ("CUSTOMER_POSTCODE", "TE1 2ST", [{"primaryAddress": {"postalCode": "te12st"}}]),
+    ):
+      with self.subTest(search_field_type=search_field_type):
+        # arrange
+        self.search(search_field_type, phrase)
+        self.respond_with(results)
+
+        # act / assert
+        self.assertIsNone(self.check())
+
+  def test_results_must_match_the_value_searched_for(self):
+    for search_field_type, phrase, results in (
+        ("CUSTOMER_REFERENCE", self.CRN, []),
+        ("CUSTOMER_REFERENCE", self.CRN, [{"customerReference": "9500002000"}]),
+        ("CUSTOMER_REFERENCE", self.CRN, [{"customerReference": self.CRN}, {"customerReference": self.CRN}]),
+        ("PERSONAL_IDENTIFIER", self.PERSONAL_ID, [{"personalIdentifiers": ["x"]}]),
+        ("CUSTOMER_NAME", "Smi", []),
+        ("CUSTOMER_NAME", "Smi", [{"fullName": "A Smith"}, {"fullName": "B Jones"}]),
+        ("CUSTOMER_POSTCODE", "TE1 2ST", []),
+        ("CUSTOMER_POSTCODE", "TE1 2ST", [{"primaryAddress": {"postalCode": "TE1 2SU"}}]),
+        ("CUSTOMER_POSTCODE", "TE1 2ST", [{"primaryAddress": None}]),
+    ):
+      with self.subTest(search_field_type=search_field_type, results=results):
+        # arrange
+        self.search(search_field_type, phrase)
+        self.respond_with(results)
+
+        # act / assert
+        with self.assertRaisesRegex(AssertionError, "Expected"):
+          self.check()
+
+  def test_organisation_search_types_must_find_nobody(self):
+    for search_field_type, phrase in (("SBI", "850000001"), ("BUSINESS_NAME", "Farm"), (" business_postcode ", "TE1 2ST")):
+      with self.subTest(search_field_type=search_field_type):
+        # arrange
+        self.search(search_field_type, phrase)
+        self.respond_with([])
+
+        # act / assert
+        self.assertIsNone(self.check())
+
+        # arrange
+        self.respond_with([{"id": 1}])
+
+        # act / assert
+        with self.assertRaisesRegex(AssertionError, "Expected nobody"):
+          self.check()
+
+  def test_valid_examples_must_get_a_200(self):
+    for body in (
+        {"searchFieldType": "CUSTOMER_REFERENCE", "primarySearchPhrase": self.CRN},
+        {"searchFieldType": "VENDOR_NUMBER", "primarySearchPhrase": "123456"},
+        {"searchFieldType": "CUSTOMER_NAME", "primarySearchPhrase": "made up"},
+    ):
+      for status in (400, 404, 500):
+        with self.subTest(body=body, status=status):
+          # arrange
+          self.case.body = body
+          self.response.status_code = status
+
+          # act / assert
+          with self.assertRaisesRegex(AssertionError, f"Expected a 200 .* got a {status}"):
+            self.check()
+
+  def test_rejected_examples_must_get_their_exact_response(self):
+    for body, status, message in (
+        ([], 400, "Unable to process JSON"),
+        ({"searchFieldType": "BOGUS", "primarySearchPhrase": "1"}, 400, "Unable to process JSON"),
+        ({"searchFieldType": " ", "primarySearchPhrase": self.CRN}, 400, "Unable to process JSON"),
+        ({"primarySearchPhrase": {"a": 1}}, 400, "Unable to process JSON"),
+        ({"searchFieldType": "CUSTOMER_NAME", "primarySearchPhrase": "Smi", "secondarySearchPhrase": []}, 400, "Unable to process JSON"),
+        ({"searchFieldType": "CUSTOMER_REFERENCE"}, 500, "There was an error processing your request. It has been logged (ID 1)."),
+        ({"primarySearchPhrase": self.CRN}, 500, "There was an error processing your request. It has been logged (ID 1)."),
+        ({"searchFieldType": "CUSTOMER_REFERENCE", "primarySearchPhrase": "12345678"}, 400, "HTTP 400 Bad Request"),
+        ({"searchFieldType": "CUSTOMER_REFERENCE", "primarySearchPhrase": True}, 400, "HTTP 400 Bad Request"),
+        ({"searchFieldType": "SBI", "primarySearchPhrase": "85000000"}, 400, "HTTP 400 Bad Request"),
+        ({"searchFieldType": "BUSINESS_NAME", "primarySearchPhrase": "a"}, 400, "HTTP 400 Bad Request"),
+        ({"searchFieldType": "BUSINESS_POSTCODE", "primarySearchPhrase": True}, 400, "HTTP 400 Bad Request"),
+    ):
+      with self.subTest(body=body):
+        # arrange
+        self.case.body = body
+        self.response.status_code = status
+        self.response.json.return_value = {"code": status, "message": message}
+
+        # act / assert
+        self.assertIsNone(self.check())
+
+        self.response.status_code = 200 if status != 200 else 400
+        with self.assertRaisesRegex(AssertionError, f"Expected a {status}"):
+          self.check()
+
+        self.response.status_code = status
+        self.response.json.return_value = {"code": status, "message": "something else"}
+        with self.assertRaisesRegex(AssertionError, "Expected the message"):
+          self.check()
+
+  def test_valid_examples_without_given_values_only_need_a_200(self):
+    for environ in ({}, {"PERSON_SEARCH_EXPECTED": "{}"}):
+      with self.subTest(environ=environ):
+        # arrange
+        os.environ.clear()
+        os.environ.update(environ)
+        self.search("CUSTOMER_REFERENCE", self.CRN)
+        self.respond_with([])
+
+        # act / assert
+        self.assertIsNone(self.check())
+
+  def test_valid_cases_in_other_phases_delegate_to_builtin_check(self):
+    # arrange
+    self.case.meta.phase.name = "fuzzing"
+
+    # act / assert
+    self.assertIs(self.check(), self.builtin_check.return_value)
+    self.builtin_check.assert_called_once_with(self.ctx, self.response, self.case)
+
+  def test_rejected_examples_are_checked_in_any_phase(self):
+    # arrange
+    self.case.meta.phase.name = "coverage"
+    self.search("CUSTOMER_REFERENCE", "12345678")
+    self.response.status_code = 400
+    self.response.json.return_value = {"code": 400, "message": "HTTP 400 Bad Request"}
+
+    # act / assert
+    self.assertIsNone(self.check())
+    self.response.status_code = 200
+    with self.assertRaisesRegex(AssertionError, "Expected a 400"):
+      self.check()
+    self.builtin_check.assert_not_called()
+
+  def test_other_cases_are_ignored(self):
+    self.response.status_code = 500
+    for name, change in (
+        ("a negative case", {"meta": SimpleNamespace(phase=SimpleNamespace(name="examples"), generation=SimpleNamespace(mode=SimpleNamespace(is_positive=False)))}),
+        ("missing metadata", {"meta": None}),
+        ("another operation", {"operation": SimpleNamespace(path="/organisation/search")}),
+        ("another method", {"method": "GET"}),
+    ):
+      with self.subTest(name=name):
+        # arrange
+        case = SimpleNamespace(**{**vars(self.case), **change})
+
+        # act / assert
+        self.assertIs(self.check(case), True)
+
+    self.builtin_check.assert_not_called()
