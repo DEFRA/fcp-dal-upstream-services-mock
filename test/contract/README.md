@@ -139,8 +139,10 @@ ones, a 400 "HTTP 400 Bad Request" for `crnTooShort` and `sbiTooShort`, and a lo
 search accepts the other's types but finds nothing by most of them, so the person search's `sbi` example and the
 organisation search's `crn` example must find nothing. It delegates to the standard check for generated cases.
 
-Against KITS, each `CONTRACT_PERSON_SEARCH_*` and `CONTRACT_ORG_SEARCH_*` value you set is put in the example for its
-`searchFieldType`, and its results must also match it:
+Against KITS, each `CONTRACT_PERSON_SEARCH_*` value, and each of `CONTRACT_ORG_SEARCH_SBIS`, `CONTRACT_ORG_SEARCH_NAME`,
+`CONTRACT_ORG_SEARCH_POSTCODE`, `CONTRACT_ORG_SEARCH_VENDOR_NUMBER` and `CONTRACT_ORG_SEARCH_TRADER_NUMBER` you set, is put
+in the example for its `searchFieldType` (each further SBI gets an example of its own), and its results must also match
+it:
 
 - a person search finds one person with that CRN or personal identifier, and only people with that postcode, or whose
   full name contains that surname
