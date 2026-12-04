@@ -983,7 +983,7 @@ paths:
             type: integer
             format: int64
             minimum: 1
-            examples: [1000000000, 1111111111, 2222222222] # sfd-id-check: allow - organisation ID
+            examples: [9200000] # the mock's locked org, which can be deactivated
       requestBody:
         required: true
         content:
@@ -1044,7 +1044,7 @@ paths:
             type: integer
             format: int64
             minimum: 1
-            examples: [1000000000, 1111111111, 2222222222] # sfd-id-check: allow - organisation ID
+            examples: [9200001, 9200000] # the mock's locked orgs, deactivated at the start or by the deactivate example
       requestBody:
         required: true
         content:

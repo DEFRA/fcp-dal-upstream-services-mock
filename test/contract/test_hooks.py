@@ -3,7 +3,7 @@ import os
 import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
-from hooks import person_update_data_acceptance, search_examples
+from hooks import deserialize_as_text, person_update_data_acceptance, search_examples
 
 class PersonUpdateDataAcceptanceTest(unittest.TestCase):
   NOW = 1700000000000
@@ -529,3 +529,21 @@ class OrganisationSearchExamplesTest(unittest.TestCase):
 
     # act / assert
     self.assertIs(self.check(), self.builtin_check.return_value)
+
+
+class DeserializeAsTextTest(unittest.TestCase):
+  def test_reads_the_body_as_text_in_its_encoding(self):
+    for content, encoding, expected in (
+        (b"<html><body><h1>403 Forbidden</h1></body></html>", None, "<html><body><h1>403 Forbidden</h1></body></html>"),
+        ("<p>café</p>".encode("latin-1"), "latin-1", "<p>café</p>"),
+        (b"", None, ""),
+    ):
+      with self.subTest(content=content):
+        # arrange
+        response = SimpleNamespace(content=content, encoding=encoding)
+
+        # act
+        text = deserialize_as_text(Mock(), response)
+
+        # assert
+        self.assertEqual(text, expected)

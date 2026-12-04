@@ -192,3 +192,62 @@ enabled = false
 
 # ======================= END OF =======================
 # ================ Person validateEmail ==================
+
+
+
+# ======================= START OF =======================
+# =================== Warning exclusions =================
+
+# Warnings referenced below:
+#   missing_test_data   - a phase got no 2xx for valid data, and 404s were at least 10% of its 4xx
+#   validation_mismatch - as missing_test_data, for 4xx other than 404
+#   missing_auth        - at least 90% of a phase's responses were 401s, or 403s
+#
+# Setting `warnings` on an operation lists the warnings still shown for it. In schemathesis 4.7.7 an
+# operation only hides missing_test_data if it hides validation_mismatch as well (and the other way
+# round), so both are left out together.
+
+# The examples get 2xx responses on each of these, and their 4xx are for IDs that don't exist: the
+# coverage phase's 1 and 2, the fuzzing phase's random numbers, and the stateful phase's IDs from other
+# responses (or a personId of 0 in an authorisation body). Each is a 404 that the schema documents,
+# so there is no test data to add. The additional business details and person update also reject
+# the request examples that are meant to be rejected (the 422s and 400s in the schema).
+[[operations]]
+include-name = [
+  "GET /organisation/person/{personId}/summary",
+  "GET /person/{personId}/summary",
+  "GET /person/{personId}/{email}/confirm",
+  "POST /person/{personId}/deactivate",
+  "POST /person/{personId}/lock",
+  "POST /person/{personId}/unlock",
+  "PUT /person/{personId}",
+  "GET /organisation/{organisationId}",
+  "GET /authorisation/organisation/{organisationId}",
+  "PUT /organisation/{organisationId}/additional-business-details",
+  "PUT /SitiAgriApi/authorisation/organisation/{orgId}/authorisation/person/{personId}",
+  "DELETE /SitiAgriApi/authorisation/organisation/{orgId}/authorisation",
+  "GET /external-auth/security-answers/{crn}",
+  "POST /external-auth/security-answers/{crn}",
+]
+warnings = ["missing_auth", "missing_deserializer", "unused_openapi_auth"]
+
+# An SBI that doesn't exist gets upstream's 403 page (it never 404s), so the fuzzing phase's random
+# SBIs look like missing authentication. The examples' SBIs get 200s.
+[[operations]]
+include-name = [
+  "GET /SitiAgriApi/cv/agreementsByBusiness/sbi/{sbi}/list",
+  "GET /SitiAgriApi/cv/appByBusiness/sbi/{sbi}/list",
+  "GET /SitiAgriApi/cv/cphByBusiness/sbi/{sbi}/list",
+  "GET /SitiAgriApi/cv/landUseByBusinessParcel/sheet/{sheet}/parcel/{parcel}/sbi/{sbi}/list",
+]
+warnings = ["missing_test_data", "validation_mismatch", "missing_deserializer", "unused_openapi_auth"]
+
+# Validating an email needs a record saved less than 12 hours before by POST /external-auth/email-validation,
+# and the request example's linkSentDate is fixed, so the example gets the 401 for an expired link,
+# not for missing authentication. Generated requests only find a record the same run saved.
+[[operations]]
+include-name = "POST /external-auth/email-validation/validate-email"
+warnings = ["missing_deserializer", "unused_openapi_auth"]
+
+# ======================= END OF =======================
+# ================= Warning exclusions =================
