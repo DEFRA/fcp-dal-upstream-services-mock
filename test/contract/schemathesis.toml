@@ -251,3 +251,20 @@ warnings = ["missing_deserializer", "unused_openapi_auth"]
 
 # ======================= END OF =======================
 # ================= Warning exclusions =================
+
+
+
+# ======================= START OF =======================
+# ================ Authenticate unexpected methods =======
+
+# Skip DELETE: the coverage phase sends methods the schema doesn't list, and upstream has an
+# undocumented DELETE on this path that answered 204 for a CRN with security answers. The other
+# methods got 400, 405 or (OPTIONS) 200 there.
+[[operations]]
+include-path = "/external-auth/security-answers/{crn}"
+
+[operations.phases.coverage]
+unexpected-methods = ["PUT", "PATCH", "TRACE", "OPTIONS"]
+
+# ======================= END OF =======================
+# ============== Authenticate unexpected methods =======

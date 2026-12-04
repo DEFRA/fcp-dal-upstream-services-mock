@@ -30,6 +30,29 @@ describe('Internal user routes', () => {
         headers
       })
 
+    it.each([
+      ['32768 single-byte', 'a'.repeat(32768)],
+      ['32768 bytes of two-byte', '\u00e9'.repeat(16384)]
+    ])(
+      'returns a 500 for a body of %s characters, like the upstream',
+      async (_, body) => {
+        // arrange / act
+        const response = await postEmail(body)
+
+        // assert
+        expect(response.statusCode).toBe(500)
+      }
+    )
+
+    it('still looks up a body of 32767 bytes', async () => {
+      // arrange / act
+      const response = await postEmail('a'.repeat(32767))
+
+      // assert
+      expect(response.statusCode).toBe(200)
+      expect(response.payload).toBe('0')
+    })
+
     it("returns a known person's id as a plain-text integer", async () => {
       const response = await postEmail('skeleton@the-closet.net')
 

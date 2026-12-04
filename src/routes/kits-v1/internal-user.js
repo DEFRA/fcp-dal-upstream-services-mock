@@ -1,3 +1,4 @@
+import Boom from '@hapi/boom'
 import { fakeId, safeSeed } from '../../factories/common.js'
 import { allPeople } from '../../factories/person/person.factory.js'
 import { retrieveInternalAuthorisationByFunction } from '../../factories/siti-agri/permissions.factory.js'
@@ -6,6 +7,9 @@ import {
   parseRequestedFunctions,
   responseWrapper
 } from './permissions.js'
+
+// upstream returns a 500 for a body of this many bytes or more, whatever it holds
+const MAX_EMAIL_BODY_BYTES = 32768
 
 export const matchingPersonIds = (people, email) => {
   const lowered = email.toLowerCase()
@@ -25,6 +29,12 @@ export const internalUser = [
     path: '/authorisation/user',
     options: { payload: { parse: false } },
     handler: async (request, h) => {
+      if (request.payload?.length >= MAX_EMAIL_BODY_BYTES) {
+        throw Boom.internal(
+          `email body of ${request.payload.length} bytes is too long`
+        )
+      }
+
       const email = request.payload?.toString() ?? ''
       if (email === '') {
         return h.response('0').type('text/plain')

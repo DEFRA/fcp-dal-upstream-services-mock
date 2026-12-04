@@ -7,6 +7,12 @@ const authenticateData = {}
 // upstream returns a 500 when a memorable answer exceeds this length
 const MAX_ANSWER_LENGTH = 256
 
+// upstream's lastUpdatedOn is a date and time without a utc offset, e.g. `2026-12-04T10:28:26.570`
+const toUpstreamTimestamp = (date) => date.toISOString().slice(0, 23)
+
+// upstream reads a number or boolean answer as text
+const toAnswer = (answer) => (answer == null ? null : `${answer}`)
+
 const createAuthenticateData = (crn) => {
   const data = nullOrFake(
     () => ({
@@ -14,7 +20,7 @@ const createAuthenticateData = (crn) => {
       memorableDate: faker.date.past().toLocaleDateString(),
       memorableEvent: faker.lorem.word({ length: { min: 5, max: 10 } }),
       memorableLocation: faker.location.city(),
-      lastUpdatedOn: faker.date.recent().toISOString()
+      lastUpdatedOn: toUpstreamTimestamp(faker.date.recent())
     }),
     0.3
   ) ?? {
@@ -43,11 +49,18 @@ export const retrieveAuthenticateData = (crn) => {
   throw Boom.notFound(`person with CRN ${crn} not found`)
 }
 
-export const saveAuthenticateData = (crn, { date, event, location } = {}) => {
+export const checkAuthenticatePersonExists = (crn) => {
   if (!authenticateData[crn] && !crnToPersonId[crn]) {
     throw Boom.notFound(`person with CRN ${crn} not found`)
   }
+}
 
+export const saveAuthenticateData = (crn, answers = {}) => {
+  checkAuthenticatePersonExists(crn)
+
+  const date = toAnswer(answers.date)
+  const event = toAnswer(answers.event)
+  const location = toAnswer(answers.location)
   const tooLong = Object.entries({ date, event, location }).filter(
     ([, answer]) => answer?.length > MAX_ANSWER_LENGTH
   )
@@ -61,10 +74,10 @@ export const saveAuthenticateData = (crn, { date, event, location } = {}) => {
   // GET /external-auth/security-answers/{crn}, so it is not kept here
   authenticateData[crn] = {
     customerReference: crn,
-    memorableDate: date ?? null,
-    memorableEvent: event ?? null,
-    memorableLocation: location ?? null,
-    lastUpdatedOn: new Date().toISOString()
+    memorableDate: date,
+    memorableEvent: event,
+    memorableLocation: location,
+    lastUpdatedOn: toUpstreamTimestamp(new Date())
   }
 
   return authenticateData[crn]

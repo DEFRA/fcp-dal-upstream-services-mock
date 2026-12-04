@@ -48,6 +48,10 @@ usage() {
   echo "      check the 404 and the 400 before it; the run stops if that person exists:"
   echo "  CONTRACT_MISSING_PERSON_ID - a personId that doesn't exist (default 99999999)"
   echo
+  echo "NOTE: the authenticate schema's save of security answers writes upstream, so it is only"
+  echo "      checked when a person is explicitly defined in an environment variable:"
+  echo "  CONTRACT_WRITE_CRN - CRN whose security answers are overwritten with the request example's"
+  echo
   echo "NOTE: additionally the following environment variables must be set:"
   echo "  CDP_API_KEY - CDP Platform developer API key "
   echo "  KITS_INTERNAL_URL  - the URL of the KITS API to use (this should be the DAL Mock proxy endpoint, via the ephemeral endpoint)"
@@ -261,6 +265,21 @@ case "$1" in
     export AUTH_CRNS=$( contract_list "${CONTRACT_AUTH_CRNS}" )
     mutations='. |
 .paths["/external-auth/security-answers/{crn}"].get.parameters[0].schema.examples = env(AUTH_CRNS)'
+    # Saving security answers writes upstream, so it only gets the examples phase, as for the
+    # organisation schema. Every phase would otherwise overwrite the answers of any CRN it sends that
+    # exists, including the request examples' CRNs and those the fuzzing phase makes up.
+    write_operations='^saveSecurityAnswers$'
+    # NOTE: the save is only checked when CONTRACT_WRITE_CRN is set. The run overwrites that
+    # person's security answers with the request example's, so use a person that is safe to modify
+    # (use RP Gateway to verify the state of that person before the run, then manually restore that
+    # state).
+    if [ -n "${CONTRACT_WRITE_CRN}" ]; then
+      require_numeric CONTRACT_WRITE_CRN
+      mutations="${mutations}"' |
+.paths["/external-auth/security-answers/{crn}"].post.parameters[0].schema.examples = [strenv(CONTRACT_WRITE_CRN)]'
+    else
+      skip_write_operations=true
+    fi
     gateway="kits-internal"
     ;;
   iu | internal-user )

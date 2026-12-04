@@ -95,13 +95,122 @@ describe('Fake Authenticate data', () => {
       expect(statusCode).toBe(200)
     })
 
-    it('should not reject an empty payload', async () => {
+    it.each([
+      ['an empty body', undefined],
+      ['a null body', 'null']
+    ])('should return 500 for %s', async (_, payload) => {
+      // arrange / act
       const { statusCode } = await server.inject({
         method: 'POST',
-        url: '/external-auth/security-answers/9111111100'
+        url: '/external-auth/security-answers/9111111100',
+        headers: { 'content-type': 'application/json' },
+        payload
       })
+
+      // assert
+      expect(statusCode).toBe(500)
+    })
+
+    it.each([
+      ['an array', '[]'],
+      ['a string', '"x"'],
+      ['a number', '5'],
+      ['invalid json', '{'],
+      ['an object answer', '{"email": {}}'],
+      ['an array answer', '{"date": []}']
+    ])(
+      'should return 400 "Unable to process JSON" for %s',
+      async (_, payload) => {
+        // arrange / act
+        const { statusCode, result } = await server.inject({
+          method: 'POST',
+          url: '/external-auth/security-answers/9111111100',
+          headers: { 'content-type': 'application/json' },
+          payload
+        })
+
+        // assert
+        expect(statusCode).toBe(400)
+        expect(result).toEqual({ code: 400, message: 'Unable to process JSON' })
+      }
+    )
+
+    it('should save a number or boolean answer as text', async () => {
+      // arrange
+      await server.inject({
+        method: 'POST',
+        url: '/external-auth/security-answers/9111111300',
+        payload: { date: 5, event: true, other: {} }
+      })
+
+      // act
+      const { result } = await server.inject({
+        method: 'GET',
+        url: '/external-auth/security-answers/9111111300'
+      })
+
+      // assert
+      expect(result).toMatchObject({
+        memorableDate: '5',
+        memorableEvent: 'true'
+      })
+      expect(result.lastUpdatedOn).toMatch(
+        /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}$/
+      )
+    })
+
+    it.each(['text/plain', 'text/json'])(
+      'should return 415 for a %s body',
+      async (contentType) => {
+        // arrange / act
+        const { statusCode, result } = await server.inject({
+          method: 'POST',
+          url: '/external-auth/security-answers/9111111100',
+          headers: { 'content-type': contentType },
+          payload: '{"date": "2020-01-01"}'
+        })
+
+        // assert
+        expect(statusCode).toBe(415)
+        expect(result).toEqual({
+          code: 415,
+          message: 'HTTP 415 Unsupported Media Type'
+        })
+      }
+    )
+
+    it('should accept application/json in any case', async () => {
+      // arrange / act
+      const { statusCode } = await server.inject({
+        method: 'POST',
+        url: '/external-auth/security-answers/9111111100',
+        headers: { 'content-type': 'Application/JSON; charset=utf-8' },
+        payload: '{"date": "2020-01-01"}'
+      })
+
+      // assert
       expect(statusCode).toBe(200)
     })
+
+    it.each([
+      ['an unmappable body', 'application/json', '[]'],
+      ['a null body', 'application/json', 'null'],
+      ['a text/plain body', 'text/plain', '{}']
+    ])(
+      'should return 404 for an unknown CRN before checking %s',
+      async (_, contentType, payload) => {
+        // arrange / act
+        const { statusCode } = await server.inject({
+          method: 'POST',
+          url: '/external-auth/security-answers/9999999999',
+          headers: { 'content-type': contentType },
+          payload
+        })
+
+        // assert
+        expect(statusCode).toBe(404)
+      }
+    )
 
     it.each(['date', 'event', 'location'])(
       'should return 500 when %s is longer than 256 characters',
