@@ -262,7 +262,7 @@ case "$1" in
     ;;
   a | auth | authenticate )
     schema="kits-v1/authenticate"
-    export AUTH_CRNS=$( contract_list "${CONTRACT_AUTH_CRNS}" )
+    export AUTH_CRNS=$( contract_list "${CONTRACT_AUTH_CRNS}" string )
     mutations='. |
 .paths["/external-auth/security-answers/{crn}"].get.parameters[0].schema.examples = env(AUTH_CRNS)'
     # Saving security answers writes upstream, so it only gets the examples phase, as for the
@@ -448,11 +448,11 @@ del(.paths["/person/{personId}/deactivate"], .paths["/person/create"]) |
     ;;
   s | sa | siti-agri )
     schema="kits-v1/siti-agri"
-    export SITI_SBIS=$( contract_list "${CONTRACT_SITI_SBIS}" )
-    export SITI_AGREEMENT_SBIS=$( contract_list "${CONTRACT_SITI_AGREEMENT_SBIS}" )
+    export SITI_SBIS=$( contract_list "${CONTRACT_SITI_SBIS}" string )
+    export SITI_AGREEMENT_SBIS=$( contract_list "${CONTRACT_SITI_AGREEMENT_SBIS}" string )
     export SITI_LAND_SHEETS=$( contract_list "${CONTRACT_SITI_LAND_SHEETS}" string )
-    export SITI_LAND_PARCELS=$( contract_list "${CONTRACT_SITI_LAND_PARCELS}" )
-    export SITI_LAND_SBIS=$( contract_list "${CONTRACT_SITI_LAND_SBI}" )
+    export SITI_LAND_PARCELS=$( contract_list "${CONTRACT_SITI_LAND_PARCELS}" string )
+    export SITI_LAND_SBIS=$( contract_list "${CONTRACT_SITI_LAND_SBI}" string )
     mutations='. |
 .paths["/SitiAgriApi/cv/appByBusiness/sbi/{sbi}/list"].get.parameters[0].schema.examples = env(SITI_SBIS) |
 .paths["/SitiAgriApi/cv/agreementsByBusiness/sbi/{sbi}/list"].get.parameters[0].schema.examples = env(SITI_AGREEMENT_SBIS) |

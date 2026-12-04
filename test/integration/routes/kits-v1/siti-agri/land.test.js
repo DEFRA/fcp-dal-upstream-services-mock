@@ -118,11 +118,14 @@ describe('Fake Land Use data', () => {
     expect(result.data.length).toBe(0)
   })
 
-  it('should return 403 when SBI not found', async () => {
+  it('should return 403 when the SBI is not 9 digits', async () => {
+    // arrange / act
     const { statusCode } = await server.inject({
       method: 'GET',
       url: '/SitiAgriApi/cv/landUseByBusinessParcel/sheet/SS7607/parcel/9466/sbi/NOTFOUND/list'
     })
+
+    // assert
     expect(statusCode).toBe(403)
   })
 })

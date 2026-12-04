@@ -135,12 +135,13 @@ describe('Fake Authenticate data', () => {
       }
     )
 
-    it('should save a number or boolean answer as text', async () => {
+    it('should save a number or boolean answer as text, a number as written', async () => {
       // arrange
       await server.inject({
         method: 'POST',
         url: '/external-auth/security-answers/9111111300',
-        payload: { date: 5, event: true, other: {} }
+        headers: { 'content-type': 'application/json' },
+        payload: '{"date": 1.50, "event": true, "location": 1e3, "other": {}}'
       })
 
       // act
@@ -151,15 +152,41 @@ describe('Fake Authenticate data', () => {
 
       // assert
       expect(result).toMatchObject({
-        memorableDate: '5',
-        memorableEvent: 'true'
+        memorableDate: '1.50',
+        memorableEvent: 'true',
+        memorableLocation: '1e3'
       })
       expect(result.lastUpdatedOn).toMatch(
         /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}$/
       )
     })
 
-    it.each(['text/plain', 'text/json'])(
+    it.each([
+      ['an object before a string', '{"date": {}, "date": "a"}', 400],
+      ['a string before an object', '{"date": "a", "date": []}', 400],
+      ['two strings', '{"date": "a", "date": "b"}', 200],
+      [
+        'an object in a field that is not an answer',
+        '{"x": {"date": {}}, "date": "a"}',
+        200
+      ]
+    ])(
+      'for a repeated answer with %s, should return %s',
+      async (_, payload, status) => {
+        // arrange / act
+        const { statusCode } = await server.inject({
+          method: 'POST',
+          url: '/external-auth/security-answers/9111111100',
+          headers: { 'content-type': 'application/json' },
+          payload
+        })
+
+        // assert
+        expect(statusCode).toBe(status)
+      }
+    )
+
+    it.each(['text/plain', 'text/json', 'application/json-seq'])(
       'should return 415 for a %s body',
       async (contentType) => {
         // arrange / act

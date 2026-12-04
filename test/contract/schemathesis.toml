@@ -231,17 +231,6 @@ include-name = [
 ]
 warnings = ["missing_auth", "missing_deserializer", "unused_openapi_auth"]
 
-# An SBI that doesn't exist gets upstream's 403 page (it never 404s), so the fuzzing phase's random
-# SBIs look like missing authentication. The examples' SBIs get 200s.
-[[operations]]
-include-name = [
-  "GET /SitiAgriApi/cv/agreementsByBusiness/sbi/{sbi}/list",
-  "GET /SitiAgriApi/cv/appByBusiness/sbi/{sbi}/list",
-  "GET /SitiAgriApi/cv/cphByBusiness/sbi/{sbi}/list",
-  "GET /SitiAgriApi/cv/landUseByBusinessParcel/sheet/{sheet}/parcel/{parcel}/sbi/{sbi}/list",
-]
-warnings = ["missing_test_data", "validation_mismatch", "missing_deserializer", "unused_openapi_auth"]
-
 # Validating an email needs a record saved less than 12 hours before by POST /external-auth/email-validation,
 # and the request example's linkSentDate is fixed, so the example gets the 401 for an expired link,
 # not for missing authentication. Generated requests only find a record the same run saved.
