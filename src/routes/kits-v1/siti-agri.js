@@ -7,20 +7,26 @@ import {
   retrieveCPHs,
   retrieveLandUseBySBIAndSheetAndParcel
 } from '../../factories/siti-agri/cph.factory.js'
-import { checkId } from '../../utils/shared-datatypes.js'
 
 const logger = createLogger('siti-agri.route')
 const responseWrapper = { errorString: null, success: true }
 
-const defaultResponse = (request) => {
-  const sbi = checkId(request, 'sbi')
-  const orgId = sbiToOrgId[sbi]
-
-  if (!orgId) {
-    throw Boom.forbidden(`organisation with SBI: ${sbi} not found`, request) // YES, 404 is a 403!!
+// upstream's waf forbids an sbi that isn't exactly 9 digits (a leading zero is allowed). any 9-digit
+// sbi gets a 200, with an empty list when no business has it
+const checkSbi = (request) => {
+  const sbi = `${request?.params?.sbi}`
+  if (!/^[0-9]{9}$/.test(sbi)) {
+    throw Boom.forbidden(`bad sbi: ${sbi}, must be 9 digits`, request)
   }
+  return sbi
+}
 
-  return { orgId, sbi }
+const businessListResponse = (h, sbi, retrieve) => {
+  const orgId = sbiToOrgId[sbi]
+  return h.response({
+    ...responseWrapper,
+    data: orgId ? retrieve(sbi, orgId) : []
+  })
 }
 
 export const sitiagri = [
@@ -28,31 +34,25 @@ export const sitiagri = [
     method: 'GET',
     path: '/SitiAgriApi/cv/appByBusiness/sbi/{sbi}/list',
     handler: async (request, h) => {
-      const { orgId, sbi } = defaultResponse(request)
+      const sbi = checkSbi(request)
 
-      return h.response({
-        ...responseWrapper,
-        data: retrieveApplications(sbi, orgId)
-      })
+      return businessListResponse(h, sbi, retrieveApplications)
     }
   },
   {
     method: 'GET',
     path: '/SitiAgriApi/cv/agreementsByBusiness/sbi/{sbi}/list',
     handler: async (request, h) => {
-      const { orgId, sbi } = defaultResponse(request)
+      const sbi = checkSbi(request)
 
-      return h.response({
-        ...responseWrapper,
-        data: retrieveOrganisationAgreements(sbi, orgId)
-      })
+      return businessListResponse(h, sbi, retrieveOrganisationAgreements)
     }
   },
   {
     method: 'GET',
     path: '/SitiAgriApi/cv/cphByBusiness/sbi/{sbi}/list',
     handler: async (request, h) => {
-      const { orgId, sbi } = defaultResponse(request)
+      const sbi = checkSbi(request)
 
       // specifically handle uniquely odd `pointInTime` format requirements and error response
       if (
@@ -72,14 +72,14 @@ export const sitiagri = [
           .code(404)
       }
 
-      return h.response({ ...responseWrapper, data: retrieveCPHs(sbi, orgId) })
+      return businessListResponse(h, sbi, retrieveCPHs)
     }
   },
   {
     method: 'GET',
     path: '/SitiAgriApi/cv/landUseByBusinessParcel/sheet/{sheetId}/parcel/{parcelId}/sbi/{sbi}/list',
     handler: async (request, h) => {
-      const { orgId, sbi } = defaultResponse(request)
+      const sbi = checkSbi(request)
       const { sheetId, parcelId } = request?.params ?? {}
       const { pointInTime } = request?.query ?? {}
 
@@ -99,15 +99,9 @@ export const sitiagri = [
           .code(404)
       }
 
-      return h.response({
-        ...responseWrapper,
-        data: retrieveLandUseBySBIAndSheetAndParcel(
-          sbi,
-          sheetId,
-          parcelId,
-          orgId
-        )
-      })
+      return businessListResponse(h, sbi, (_sbi, orgId) =>
+        retrieveLandUseBySBIAndSheetAndParcel(sbi, sheetId, parcelId, orgId)
+      )
     }
   }
 ]

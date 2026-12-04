@@ -117,6 +117,21 @@ paths:
       responses:
         '200':
           description: 'Security answers saved successfully.'
+        '400':
+          description: >
+            The body can't be mapped: it isn't a JSON object, or an answer is an object or array.
+            Checked after the person is found, so an unknown CRN still gets a 404.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 400
+                  message:
+                    type: string
+                    example: 'Unable to process JSON'
         '403':
           description: >
             Saving a person's Authenticate details is forbidden, or a WAF rule has been triggered.
@@ -144,8 +159,25 @@ paths:
                   message:
                     type: string
                     example: 'HTTP 404 Not Found'
+        '415':
+          description: >
+            The Content-Type isn't `application/json` (in any case, parameters allowed). Checked after
+            the person is found.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 415
+                  message:
+                    type: string
+                    example: 'HTTP 415 Unsupported Media Type'
         '500':
-          description: 'Internal server error, e.g. when a memorable answer is longer than 256 characters.'
+          description: >
+            Internal server error, e.g. when a memorable answer is longer than 256 characters, or the
+            body is empty or `null`.
           content:
             application/json:
               schema:
@@ -180,8 +212,12 @@ components:
           description: 'Memorable location for the person.'
         lastUpdatedOn:
           type: [string, 'null']
-          format: 'date-time'
-          description: 'Timestamp of the last update to the authenticate data.'
+          # NOTE: not `format: date-time`, which needs a utc offset that upstream doesn't send.
+          # [0-9] rather than \d, as schemathesis generates via python `re`
+          pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2}(\.[0-9]{1,9})?)?$'
+          description: >
+            Date and time of the last update to the authenticate data, without a UTC offset, e.g.
+            `2026-12-04T10:28:26.570`.
       required:
         - 'customerReference'
         - 'memorableDate'
@@ -193,23 +229,23 @@ components:
         memorableDate: '2020-01-01'
         memorableEvent: 'Graduation'
         memorableLocation: 'London'
-        lastUpdatedOn: '2023-10-01T12:00:00Z'
+        lastUpdatedOn: '2023-10-01T12:00:00.000'
 
     SecurityAnswersRequest:
       type: 'object'
       properties:
         date:
-          type: 'string'
-          description: 'Memorable date answer.'
+          type: [string, number, boolean, 'null']
+          description: 'Memorable date answer. A number or boolean is saved as text.'
         event:
-          type: 'string'
-          description: 'Memorable event answer.'
+          type: [string, number, boolean, 'null']
+          description: 'Memorable event answer. A number or boolean is saved as text.'
         location:
-          type: 'string'
-          description: 'Memorable location answer.'
+          type: [string, number, boolean, 'null']
+          description: 'Memorable location answer. A number or boolean is saved as text.'
         email:
-          type: 'string'
-          description: 'Email used as a security answer.'
+          type: [string, number, boolean, 'null']
+          description: 'Email used as a security answer. A number or boolean is saved as text.'
       example:
         date: '2020-01-01'
         event: 'Graduation'

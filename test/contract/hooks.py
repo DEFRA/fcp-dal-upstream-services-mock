@@ -261,3 +261,11 @@ def search_examples(ctx, response, case):
     raise AssertionError(f"{mismatch} for a {search_field_type} search")
 
   return None
+
+
+# upstream's waf and web server answer some errors with an html page, and the person update answers
+# a body it can't map with an empty octet-stream; the schemas describe both as strings, so read them
+# as text, otherwise schemathesis skips validating those responses
+@schemathesis.deserializer("text/html", "application/octet-stream")
+def deserialize_as_text(_ctx, response):
+  return response.content.decode(response.encoding or "utf-8")

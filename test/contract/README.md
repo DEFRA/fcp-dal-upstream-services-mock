@@ -96,6 +96,22 @@ That person is `CONTRACT_MISSING_PERSON_ID`, `99999999` by default, and the run 
 The create and deactivate operations are never checked against KITS, as every accepted create makes a new person and
 deactivate cannot be undone.
 
+### Authenticate operations that write upstream
+
+The `authenticate` schema's save of security answers writes to KITS, so it is only checked when you explicitly define
+a person for it to use:
+
+```shell
+export CONTRACT_WRITE_CRN=[DISPOSABLE TEST PERSON CRN]
+test/contract/check-schema.sh authenticate
+```
+
+As for the other schemas, without it the save is reported as skipped, and when set it only gets the examples phase. The
+run overwrites that person's security answers with the request example's, so check their state in RP Gateway before
+the run and restore it afterwards. The coverage phase also doesn't send `DELETE` to this path (see
+`schemathesis.toml`): upstream has an undocumented `DELETE` there, which answered 204 for a person with security
+answers.
+
 > NOTE: Only the KITS `upgrade` service is currently considered for testing, but other environments could also be checked by changing the target and providing the according mTLS details.
 
 > NOTE: The script uses [yq](https://github.com/mikefarah/yq) - ensure you have it installed, as it is not a project-level installation
