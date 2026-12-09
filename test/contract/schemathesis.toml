@@ -192,3 +192,72 @@ enabled = false
 
 # ======================= END OF =======================
 # ================ Person validateEmail ==================
+
+
+
+# ======================= START OF =======================
+# =================== Warning exclusions =================
+
+# Warnings referenced below:
+#   missing_test_data   - a phase got no 2xx for valid data, and 404s were at least 10% of its 4xx
+#   validation_mismatch - as missing_test_data, for 4xx other than 404
+#   missing_auth        - at least 90% of a phase's responses were 401s, or 403s
+#
+# Setting `warnings` on an operation lists the warnings still shown for it. In schemathesis 4.7.7 an
+# operation only hides missing_test_data if it hides validation_mismatch as well (and the other way
+# round), so both are left out together.
+
+# their 404s are for ids the mock doesn't have, or values that aren't ids: the coverage phase's 0, 1
+# and 2, the fuzzing phase's random numbers, the stateful phase's ids from other responses, and
+# personIds such as 0, "" or false in an authorisation body. other 404s are for methods an operation
+# doesn't have (sent by the coverage phase), the organisation person summary's page or page-size
+# when it isn't an int32, and the siti agri delete example ("Entity not found.", as the example's
+# person doesn't have the role it removes). the schema documents each of these, so there is no test
+# data to add. the person update's request examples include ones meant to be rejected (a 400 and two
+# 422s), and the additional business details get a 500 for each organisation that doesn't exist (the
+# schema documents that this isn't a 404).
+[[operations]]
+include-name = [
+  "GET /organisation/person/{personId}/summary",
+  "GET /person/{personId}/summary",
+  "GET /person/{personId}/{email}/confirm",
+  "POST /person/{personId}/deactivate",
+  "POST /person/{personId}/lock",
+  "POST /person/{personId}/unlock",
+  "PUT /person/{personId}",
+  "GET /organisation/{organisationId}",
+  "GET /authorisation/organisation/{organisationId}",
+  "PUT /organisation/{organisationId}/additional-business-details",
+  "PUT /SitiAgriApi/authorisation/organisation/{orgId}/authorisation/person/{personId}",
+  "DELETE /SitiAgriApi/authorisation/organisation/{orgId}/authorisation",
+  "GET /external-auth/security-answers/{crn}",
+  "POST /external-auth/security-answers/{crn}",
+]
+warnings = ["missing_auth", "missing_deserializer", "unused_openapi_auth"]
+
+# Validating an email needs a record saved less than 12 hours before by POST /external-auth/email-validation,
+# and the request example's linkSentDate is fixed, so the example gets the 401 for an expired link,
+# not for missing authentication. Generated requests only find a record the same run saved.
+[[operations]]
+include-name = "POST /external-auth/email-validation/validate-email"
+warnings = ["missing_deserializer", "unused_openapi_auth"]
+
+# ======================= END OF =======================
+# ================= Warning exclusions =================
+
+
+
+# ======================= START OF =======================
+# ================ Authenticate unexpected methods =======
+
+# Skip DELETE: the coverage phase sends methods the schema doesn't list, and upstream has an
+# undocumented DELETE on this path that answered 204 for a CRN with security answers. The other
+# methods got 400, 405 or (OPTIONS) 200 there.
+[[operations]]
+include-path = "/external-auth/security-answers/{crn}"
+
+[operations.phases.coverage]
+unexpected-methods = ["PUT", "PATCH", "TRACE", "OPTIONS"]
+
+# ======================= END OF =======================
+# ============== Authenticate unexpected methods =======

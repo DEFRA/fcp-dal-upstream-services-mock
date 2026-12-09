@@ -76,6 +76,21 @@ paths:
                   message:
                     type: string
                     example: 'There is more than one person with email.'
+        '500':
+          description: >
+            The body is 32768 bytes or longer (UTF-8), whatever it holds; 32767 bytes is still
+            looked up.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 500
+                  message:
+                    type: string
+                    example: 'There was an error processing your request. It has been logged (ID 53d91e1492b5c550).'
   /SitiAgriApi/authorisation/byFunction:
     get:
       tags:

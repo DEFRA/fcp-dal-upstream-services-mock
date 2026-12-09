@@ -29,28 +29,28 @@ paths:
           description: 'SBI of the business to retrieve agreements for.'
           required: true
           schema:
-            type: integer
-            format: int64
-            minimum: 1
+            type: string
+            # upstream's waf forbids anything but exactly 9 digits with a 403 (a leading zero is
+            # allowed); an sbi no business has gets a 200 with an empty list
+            pattern: '^[0-9]{9}$'
             examples:
-              - 1000000000 # sfd-id-check: allow - organisation ID
-              - 1111111111 # sfd-id-check: allow - organisation ID
-              - 2222222222 # sfd-id-check: allow - organisation ID
-              - 850000001
-              - 850000002
-              - 850000003
-              - 850000004
-              - 850000005
+              - '850000001'
+              - '850000002'
+              - '850000003'
+              - '850000004'
+              - '850000005'
+              - '899999999' # no business has this sbi
       responses:
         '200':
-          description: Returns Agreements details for the target organisation.
+          description: Returns Agreements details for the target organisation, or an empty list when no business has the SBI.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/AgreementsResponse'
         '403':
           description: >
-            Getting Agreements data is forbidden, or a WAF rule has been triggered.
+            The SBI isn't exactly 9 digits, getting Agreements data is forbidden, or another WAF
+            rule has been triggered.
           $ref: '#/components/responses/Forbidden'
         '500':
           description: 'Internal server error.'
@@ -69,29 +69,28 @@ paths:
           description: 'SBI of the business to retrieve applications for.'
           required: true
           schema:
-            type: integer
-            format: int64
-            minimum: 1
+            type: string
+            # upstream's waf forbids anything but exactly 9 digits with a 403 (a leading zero is
+            # allowed); an sbi no business has gets a 200 with an empty list
+            pattern: '^[0-9]{9}$'
             examples:
-              - 1000000000 # sfd-id-check: allow - organisation ID
-              - 1111111111 # sfd-id-check: allow - organisation ID
-              - 2222222222 # sfd-id-check: allow - organisation ID
-              - 850000001
-              - 850000002
-              - 850000003
-              - 850000004
-              - 850000005
+              - '850000001'
+              - '850000002'
+              - '850000003'
+              - '850000004'
+              - '850000005'
+              - '899999999' # no business has this sbi
       responses:
         '200':
-          description: 'Returns full organisation details, with complete transition history.'
+          description: 'Returns full organisation details, with complete transition history, or an empty list when no business has the SBI.'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApplicationsResponse'
         '403':
           description: >
-            Getting Application details is forbidden, or a WAF rule has been triggered, or the SBI
-             was not found (i.e. 404!).
+            The SBI isn't exactly 9 digits, getting Application details is forbidden, or another WAF
+            rule has been triggered.
           $ref: '#/components/responses/Forbidden'
   /SitiAgriApi/cv/cphByBusiness/sbi/{sbi}/list:
     get:
@@ -107,18 +106,17 @@ paths:
           description: 'SBI of the business to retrieve CPHs for.'
           required: true
           schema:
-            type: integer
-            format: int64
-            minimum: 1
+            type: string
+            # upstream's waf forbids anything but exactly 9 digits with a 403 (a leading zero is
+            # allowed); an sbi no business has gets a 200 with an empty list
+            pattern: '^[0-9]{9}$'
             examples:
-              - 1000000000 # sfd-id-check: allow - organisation ID
-              - 1111111111 # sfd-id-check: allow - organisation ID
-              - 2222222222 # sfd-id-check: allow - organisation ID
-              - 850000001
-              - 850000002
-              - 850000003
-              - 850000004
-              - 850000005
+              - '850000001'
+              - '850000002'
+              - '850000003'
+              - '850000004'
+              - '850000005'
+              - '899999999' # no business has this sbi
         - name: pointInTime
           in: query
           description: >
@@ -134,15 +132,15 @@ paths:
               - ''
       responses:
         '200':
-          description: Returns all CPH details, unless filtered by a specified `pointInTime`.
+          description: Returns all CPH details, unless filtered by a specified `pointInTime`, or an empty list when no business has the SBI.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/CPHResponse'
         '403':
           description: >
-            Getting CPH details is forbidden, or a WAF rule has been triggered,
-            or the SBI was not found (i.e. 404!).
+            The SBI isn't exactly 9 digits, getting CPH details is forbidden, or another WAF
+            rule has been triggered.
           $ref: '#/components/responses/Forbidden'
         '404':
           description: The `pointInTime` parameter was not conform to the expected pattern.
@@ -179,18 +177,17 @@ paths:
           description: 'SBI of the business to retrieve land use for a specific parcel on a specific sheet.'
           required: true
           schema:
-            type: integer
-            format: int64
-            minimum: 1
+            type: string
+            # upstream's waf forbids anything but exactly 9 digits with a 403 (a leading zero is
+            # allowed); an sbi no business has gets a 200 with an empty list
+            pattern: '^[0-9]{9}$'
             examples:
-              - 1000000000 # sfd-id-check: allow - organisation ID
-              - 1111111111 # sfd-id-check: allow - organisation ID
-              - 2222222222 # sfd-id-check: allow - organisation ID
-              - 850000001
-              - 850000002
-              - 850000003
-              - 850000004
-              - 850000005
+              - '850000001'
+              - '850000002'
+              - '850000003'
+              - '850000004'
+              - '850000005'
+              - '899999999' # no business has this sbi
         - name: pointInTime
           in: query
           description: >
@@ -207,15 +204,15 @@ paths:
               - ''
       responses:
         '200':
-          description: Returns all Land Use details for the specified sheet, parcel, and SBI.
+          description: Returns all Land Use details for the specified sheet, parcel, and SBI, or an empty list when no business has the SBI.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/LandUseByBusinessParcelResponse'
         '403':
           description: >
-            Getting Land Use details is forbidden, or a WAF rule has been triggered,
-            or the SBI was not found (i.e. 404!).
+            The SBI isn't exactly 9 digits, getting Land Use details is forbidden, or another WAF
+            rule has been triggered.
           $ref: '#/components/responses/Forbidden'
         '404':
           description: The `pointInTime` parameter did not conform to the expected pattern, or no data could be found for the specified date.
