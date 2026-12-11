@@ -17,13 +17,14 @@ usage() {
   echo "Run schemathesis contract tests against the upstream KITS (internal or external gateway) or Hitachi."
   echo "All tests are run against the 'upgrade' API env."
   echo
-  echo "Usage: $0 {a|auth|authenticate|b|bank|iu|internal-user|l|land|o|org|organisation|p|person|pe|person-external|perm|permissions|r|rd|reference-data|pd|payments|s|sa|siti-agri|help}"
+  echo "Usage: $0 {a|auth|authenticate|b|bank|iu|internal-user|l|land|n|notifications|o|org|organisation|p|person|pe|person-external|perm|permissions|r|rd|reference-data|pd|payments|s|sa|siti-agri|help}"
   echo
   echo "Where the argument specifies which schema to test:"
   echo "  a  | auth | authenticate - test the Authenticate schema"
   echo "  b  | bank                - test the Bank Change Service schema"
   echo "  iu | internal-user       - test the Internal User Authorisation schema"
   echo "  l  | land                - test the Land schema"
+  echo "  n  | notifications       - test the Notifications schema"
   echo "  o  | org | organisation  - test the Organisation schema"
   echo "  p  | person              - test the Person schema (KITS internal gateway endpoints only)"
   echo "  pe | person-external     - test the Person schema endpoints on the KITS EXTERNAL gateway"
@@ -73,6 +74,8 @@ usage() {
   echo "                  CONTRACT_BANK_FRN, CONTRACT_BANK_CRN (one linked record)"
   echo "  authenticate:   CONTRACT_AUTH_CRNS"
   echo "  land:           CONTRACT_LAND_ORG_ID, CONTRACT_LAND_SHEET_ID, CONTRACT_LAND_PARCEL_ID"
+  echo "  notifications:  CONTRACT_NOTIFICATIONS_PERSON_ID and CONTRACT_NOTIFICATIONS_ORG_ID (a linked"
+  echo "                  person and organisation, with messages)"
   echo "  organisation:   CONTRACT_ORG_IDS, CONTRACT_ORG_SEARCH_SBIS (one search each),"
   echo "                  CONTRACT_ORG_SEARCH_NAME, CONTRACT_ORG_SEARCH_POSTCODE,"
   echo "                  CONTRACT_ORG_SEARCH_VENDOR_NUMBER, CONTRACT_ORG_SEARCH_TRADER_NUMBER; each"
@@ -101,6 +104,8 @@ usage() {
 : "${CONTRACT_LAND_ORG_ID:=111111111}" # sfd-id-check: allow - personal identifier
 : "${CONTRACT_LAND_SHEET_ID:=SS7607}"
 : "${CONTRACT_LAND_PARCEL_ID:=9466}"
+: "${CONTRACT_NOTIFICATIONS_PERSON_ID:=11111141}"
+: "${CONTRACT_NOTIFICATIONS_ORG_ID:=333333334}" # sfd-id-check: allow - organisation ID
 : "${CONTRACT_ORG_IDS:=8600001,8600002,8600003}"
 # the organisation search values the caller set, which upstream must find matching organisations for
 # (the defaults below are made up, so they are only checked for a 200)
@@ -297,6 +302,16 @@ case "$1" in
 .components.parameters.parcelId.schema.examples = [strenv(CONTRACT_LAND_PARCEL_ID)] |
 .components.parameters.historicDate.schema.examples = ["19-Jul-24"] |
 .paths["/lms/organisation/{organisationId}/parcel/sheet-id/{sheetId}/parcel-id/{parcelId}/historic/{historicDate}/land-covers"].get.parameters[4].schema.examples = [true, false]'
+    gateway="kits-internal"
+    ;;
+  n | notifications )
+    schema="kits-v1/notifications"
+    # NOTE: upstream can also create (POST) and delete (DELETE) notifications at this path, so
+    # schemathesis.toml stops the coverage phase sending those methods
+    require_numeric CONTRACT_NOTIFICATIONS_PERSON_ID CONTRACT_NOTIFICATIONS_ORG_ID
+    mutations='. |
+.paths["/notifications"].get.parameters[0].schema.examples = [env(CONTRACT_NOTIFICATIONS_PERSON_ID)] |
+.paths["/notifications"].get.parameters[1].schema.examples = [env(CONTRACT_NOTIFICATIONS_ORG_ID)]'
     gateway="kits-internal"
     ;;
   o | org | organisation )
