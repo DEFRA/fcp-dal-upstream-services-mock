@@ -261,3 +261,19 @@ unexpected-methods = ["PUT", "PATCH", "TRACE", "OPTIONS"]
 
 # ======================= END OF =======================
 # ============== Authenticate unexpected methods =======
+
+
+
+# ======================= START OF =======================
+# ============== Notifications unexpected methods ========
+
+# Skip the methods that could write: the coverage phase sends methods the schema doesn't list, and
+# the V1 spec says upstream can also create (POST) and delete (DELETE) notifications at this path.
+[[operations]]
+include-path = "/notifications"
+
+[operations.phases.coverage]
+unexpected-methods = ["TRACE", "OPTIONS"]
+
+# ======================= END OF =======================
+# ============== Notifications unexpected methods ========

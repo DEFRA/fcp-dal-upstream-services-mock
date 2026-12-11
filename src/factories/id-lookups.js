@@ -506,14 +506,13 @@ export const orgIdLookup = {
           {},
           {},
           {}, // 10 faked messages
-          { archive: true },
-          { archive: true },
-          { archive: true },
-          { archive: true }, // 4 faked message that've been deleted
+          { archivedAt: Date.parse('2025-01-01') },
+          { archivedAt: Date.parse('2025-01-01') },
+          { archivedAt: Date.parse('2025-01-01') },
+          { archivedAt: Date.parse('2025-01-01') }, // 4 faked message that've been deleted
           {
-            readAt: '2020-01-31T18:01:30.000Z', // read
-            archivedAt: '2020-03-31T18:01:30.000Z', // deleted
-            archive: true,
+            readAt: Date.parse('2020-01-31T18:01:30.000Z'), // read
+            archivedAt: Date.parse('2020-03-31T18:01:30.000Z'), // deleted
             title: 'Static title',
             body: '<i>static body<i>'
           } // deleted message with comprehensive static data
