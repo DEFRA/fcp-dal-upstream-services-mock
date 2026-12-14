@@ -21,8 +21,10 @@ const createMessageMock = (orgId, personId, overrides = {}) => {
     organisationId: orgId,
     messageId: fakeId(),
     readAt,
+    // upstream only ever returns nulls for read and archive: they are set by its update endpoint
+    read: null,
     archivedAt,
-    archive: archivedAt === null ? null : !!archivedAt,
+    archive: null,
     createdAt: faker.date
       .past(readAt ? { refDate: readAt } : undefined)
       .getTime(),
@@ -35,71 +37,81 @@ const createMessageMock = (orgId, personId, overrides = {}) => {
   return message
 }
 
-const generateMessagesPayload = (orgId, personId, overrides = null) => {
-  const notifications = Array.from(
+const generateMessages = (orgId, personId, overrides) =>
+  Array.from(
     overrides ?? new Array(faker.number.int({ min: 0, max: 10 })),
     (messageOverrides) => createMessageMock(orgId, personId, messageOverrides)
   )
 
-  const readCount = notifications.filter((n) => n.readAt).length
+const generateBusinessPersonMessages = (orgId, personId) => {
+  safeSeed([orgId, personId])
+  const batches = faker.number.int({ min: 1, max: 3 })
 
-  return {
-    notifications,
-    resultCount: notifications.length,
-    readCount,
-    unreadCount: notifications.length - readCount
-  }
-}
-
-const emptyMessagesPayload = {
-  notifications: [],
-  resultCount: 0,
-  readCount: 0,
-  unreadCount: 0
-}
-
-export const retrieveMessages = (orgId, personId, page = 1) => {
-  // Ensures totalPages is stable for the same orgId/personId
-  ;[orgId, personId] = safeSeed([orgId, personId])
-  page = Number.parseInt(page) || 1
-
-  const totalPages = faker.number.int({ min: 1, max: 3 })
-
-  // check person exists and org is related to the person
-  // Very strangely the upstream returns a successful response if they don't exist
-  const orgIds = personIdToOrgIds[personId]
-  if (!orgIds?.includes(orgId) || page > totalPages) {
-    return emptyMessagesPayload
-  }
-
-  // each page holds different messages, so cache them per page
-  const cacheKey = `${orgId}-${personId}-${page}`
-  const messages = businessPersonMessages[cacheKey]
-  if (messages) {
-    return messages
-  }
-
-  const { sbi, ...overrides } = orgIdLookup[orgId] ?? {}
-  const staticMessages = overrides.customers?.find(
+  const { customers } = orgIdLookup[orgId] ?? {}
+  const staticMessages = customers?.find(
     (c) => personId === (typeof c === 'number' ? c : c?.personId)
   )?.messages
 
-  // static messages are the complete list, so they only fill the first page
-  if (staticMessages && page > 1) {
-    return emptyMessagesPayload
+  // static messages are the complete list
+  if (staticMessages) {
+    return generateMessages(orgId, personId, staticMessages)
   }
 
-  // page 1 continues from the seed above (keeping existing data stable); later pages
-  // re-seed so they generate their own messages
-  if (page > 1) {
-    safeSeed([orgId, personId, page])
+  // the first batch continues from the seed above, and each later batch has its own, which keeps
+  // the messages generated for a person and business stable
+  const messages = generateMessages(orgId, personId)
+  for (let batch = 2; batch <= batches; batch++) {
+    safeSeed([orgId, personId, batch])
+    messages.push(...generateMessages(orgId, personId))
   }
+  return messages
+}
 
-  const messagesPayload = generateMessagesPayload(
+const retrieveBusinessPersonMessages = (orgId, personId) => {
+  const cacheKey = `${orgId}-${personId}`
+  businessPersonMessages[cacheKey] ??= generateBusinessPersonMessages(
     orgId,
-    personId,
-    staticMessages
+    personId
   )
-  businessPersonMessages[cacheKey] = messagesPayload
-  return messagesPayload
+  return businessPersonMessages[cacheKey]
+}
+
+const isArchived = ({ archivedAt }) => archivedAt !== null
+const isRead = ({ readAt }) => readAt !== null
+
+const filters = {
+  archived: isArchived,
+  notArchived: (message) => !isArchived(message),
+  notArchivedRead: (message) => !isArchived(message) && isRead(message),
+  notArchivedNotRead: (message) => !isArchived(message) && !isRead(message)
+}
+
+// upstream returns no messages, rather than an error, when the person or organisation doesn't exist
+// or they aren't linked
+export const retrieveMessages = ({
+  personId,
+  organisationId,
+  filter,
+  offset,
+  limit
+}) => {
+  const orgIds = (personIdToOrgIds[personId] ?? []).filter(
+    (orgId) => organisationId === undefined || `${orgId}` === organisationId
+  )
+  const messages = orgIds.flatMap((orgId) =>
+    retrieveBusinessPersonMessages(orgId, Number(personId))
+  )
+  const matches = filter ? messages.filter(filters[filter]) : messages
+
+  return {
+    // newest first
+    notifications: matches
+      .toSorted((a, b) => b.createdAt - a.createdAt || b.id - a.id)
+      .slice(offset, offset + limit),
+    // the result count is for every page. the read and unread counts are too, but they leave out
+    // archived messages whatever the filter is
+    resultCount: matches.length,
+    readCount: messages.filter(filters.notArchivedRead).length,
+    unreadCount: messages.filter(filters.notArchivedNotRead).length
+  }
 }

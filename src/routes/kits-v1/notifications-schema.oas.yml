@@ -1,0 +1,255 @@
+openapi: 3.1.0
+info:
+  title: KITS Notifications API
+  description: >
+    API for retrieving the messages sent to a person about the businesses they are linked to.
+  version: '1.0.0'
+  license:
+    name: 'Open Government Licence v3.0'
+    url: 'https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3'
+security:
+  - mTLS: []
+servers:
+  - url: 'https://chs-upgrade-api.ruraldev.org.uk:8446/extapi'
+    description: 'The test server for KITS/V1 APIs'
+tags:
+  - name: 'notifications'
+    description: "Operations related to a person's messages"
+paths:
+  /notifications:
+    get:
+      tags:
+        - 'notifications'
+      summary: "Get a page of a person's messages."
+      description: >
+        Returns a page of the messages sent to the person, newest first, archived ones included
+        unless `filter` says otherwise. There are no messages, rather than an error, when the person
+        or organisation doesn't exist, they aren't linked, or the page is past the last one.
+      operationId: 'getNotifications'
+      parameters:
+        - name: 'personId'
+          in: 'query'
+          description: >
+            The unique ID of the person. Upstream returns a 400 when it's missing or empty, a 404
+            when it isn't a whole number, and a 500 when it's longer than 126 digits.
+          required: true
+          schema:
+            type: integer
+            examples: [11111141]
+        - name: 'organisationId'
+          in: 'query'
+          description: >
+            Only return messages about this organisation; about all of them when missing or empty.
+            Upstream returns a 404 when it isn't a whole number, and a 500 when it's longer than 126
+            digits.
+          required: false
+          allowEmptyValue: true
+          schema:
+            type: integer
+            examples: [333333334] # sfd-id-check: allow - organisation ID
+        - name: 'page'
+          in: 'query'
+          description: >
+            1-based page number, 1 when missing, empty or below 1. Upstream returns a 404 for a value
+            that isn't an int32, and a 500 for most pages so big that the position of their first
+            message overflows an int32.
+          required: false
+          allowEmptyValue: true
+          schema:
+            type: integer
+            format: int32
+            minimum: -2147483648 # sfd-id-check: allow - int32 limit
+            maximum: 2147483647 # sfd-id-check: allow - int32 limit
+            examples: [1, 2]
+        - name: 'size'
+          in: 'query'
+          description: >
+            Messages per page, 50 when missing or empty. 0 returns every message, whatever the page,
+            as does a value below 0 for the first page (for others, upstream returns a 500 for most
+            values). Upstream returns a 404 for a value that isn't an int32.
+          required: false
+          allowEmptyValue: true
+          schema:
+            type: integer
+            format: int32
+            minimum: -2147483648 # sfd-id-check: allow - int32 limit
+            maximum: 2147483647 # sfd-id-check: allow - int32 limit
+            examples: [1, 50]
+        - name: 'filter'
+          in: 'query'
+          description: >
+            Which messages to return; all of them when missing or empty. Upstream ignores its case
+            and any space around it, and returns a 400 for any other value.
+          required: false
+          allowEmptyValue: true
+          schema:
+            type: string
+            enum:
+              [
+                'archived',
+                'notArchived',
+                'notArchivedRead',
+                'notArchivedNotRead'
+              ]
+      responses:
+        '200':
+          description: A page of the person's messages.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationListResponse'
+        '400':
+          description: >
+            `personId` is missing or empty, or `filter` isn't one of its values. Can also be returned
+            by the upstream WAF, before the request reaches the service (typically with no body).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    const: 400
+                  message:
+                    type: string
+                    examples:
+                      - 'HTTP 400 Bad Request'
+                      - 'query param filter must be one of [archived, notArchived, notArchivedRead, notArchivedNotRead]'
+                required: [code, message]
+                additionalProperties: false
+            text/html:
+              schema:
+                type: string
+        '403':
+          description: >
+            The authenticated internal user (`email` header) is missing or unknown, or a WAF rule has
+            been triggered.
+          content:
+            text/html:
+              schema:
+                type: string
+                examples:
+                  - |
+                    <html><body><h1>403 Forbidden</h1>
+                    Request forbidden by administrative rules.
+                    </body></html>
+        '404':
+          description: A number parameter isn't a whole number, or `page` or `size` isn't an int32.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    const: 404
+                  message:
+                    type: string
+                    const: 'HTTP 404 Not Found'
+                required: [code, message]
+                additionalProperties: false
+        '500':
+          description: >
+            An ID is longer than 126 digits, or the position of the page's first message is below 0,
+            or overflows an int32.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    const: 500
+                  message:
+                    type: string
+                    examples:
+                      - 'There was an error processing your request. It has been logged (ID 5a3a10ec2e20b9f3).'
+                required: [code, message]
+                additionalProperties: false
+
+components:
+  schemas:
+    NotificationListResponse:
+      type: object
+      properties:
+        notifications:
+          type: array
+          items:
+            $ref: '#/components/schemas/Notification'
+        resultCount:
+          type: integer
+          minimum: 0
+          description: Number of messages that match, on every page.
+        readCount:
+          type: integer
+          minimum: 0
+          description: >
+            Number of read messages, on every page. Leaves out archived messages, and ignores
+            `filter`.
+        unreadCount:
+          type: integer
+          minimum: 0
+          description: >
+            Number of unread messages, on every page. Leaves out archived messages, and ignores
+            `filter`.
+      required: [notifications, resultCount, readCount, unreadCount]
+      additionalProperties: false
+    Notification:
+      type: object
+      properties:
+        id:
+          type: integer
+        personId:
+          type: integer
+        organisationId:
+          type: [integer, 'null']
+          description: The V1 spec says this can be null, but a null hasn't been seen.
+        messageId:
+          type: [integer, 'null']
+        readAt:
+          type: [integer, 'null']
+          description: When the message was read, in epoch milliseconds. Null when unread.
+        read:
+          type: 'null'
+          description: Always null, use `readAt` instead.
+        archivedAt:
+          type: [integer, 'null']
+          description: When the message was archived, in epoch milliseconds. Null when it isn't archived.
+        archive:
+          type: 'null'
+          description: Always null, use `archivedAt` instead.
+        createdAt:
+          type: integer
+          description: When the message was created, in epoch milliseconds.
+        title:
+          type: string
+        body:
+          type: string
+          description: Usually HTML, but can be plain text.
+        category:
+          type: string
+          enum: ['AccountLevel', 'OrganisationLevel']
+          description: The V1 spec lists `AccountLevel`, but it hasn't been seen.
+        bespokeNotificationId:
+          type: [integer, 'null']
+      required:
+        - id
+        - personId
+        - organisationId
+        - messageId
+        - readAt
+        - read
+        - archivedAt
+        - archive
+        - createdAt
+        - title
+        - body
+        - category
+        - bespokeNotificationId
+      additionalProperties: false
+
+  securitySchemes:
+    mTLS:
+      type: mutualTLS
+      description: >
+        Mutual TLS authentication. Client must present a certificate issued by the server.

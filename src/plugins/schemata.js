@@ -71,6 +71,16 @@ export const schemata = {
         },
         {
           method: 'GET',
+          path: '/schemata/notifications.yml',
+          handler: {
+            file: path.join(
+              __dirname,
+              '../routes/kits-v1/notifications-schema.oas.yml'
+            )
+          }
+        },
+        {
+          method: 'GET',
           path: '/schemata/land.yml',
           handler: {
             file: path.join(__dirname, '../routes/kits-v1/land-schema.oas.yml')
