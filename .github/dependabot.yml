@@ -1,0 +1,103 @@
+version: 2
+
+updates:
+  # Update npm packages
+  - package-ecosystem: npm
+    directory: /
+    open-pull-requests-limit: 10
+
+    # Group packages into shared PR
+    groups:
+      hapi:
+        patterns:
+          - '@hapi/*'
+          - 'hapi-*'
+
+      lint:
+        patterns:
+          - 'prettier'
+          - 'eslint'
+          - 'eslint-*'
+          - 'globals'
+
+      logging:
+        patterns:
+          - 'pino'
+          - 'pino-*'
+          - 'hapi-pino'
+          - '@elastic/ecs-pino-format'
+
+      schema:
+        patterns:
+          - 'ajv'
+          - 'ajv-*'
+
+      tools:
+        patterns:
+          - 'husky'
+          - 'nodemon'
+          - 'dotenv-cli'
+
+      vitest:
+        patterns:
+          - 'vitest'
+          - '@vitest/*'
+
+    # Schedule run every Monday, local time
+    schedule:
+      interval: weekly
+      time: '10:30'
+      timezone: 'Europe/London'
+
+    # Wait a week before proposing new releases (supply-chain safety).
+    # Security updates are not delayed.
+    cooldown:
+      default-days: 7
+
+    versioning-strategy: increase
+
+    # cdp-build-action bumps the minor version by default; #patch makes
+    # dependency updates a patch release when squash-merged to main
+    commit-message:
+      prefix: '#patch build(deps)'
+      prefix-development: '#patch build(deps-dev)'
+
+    allow:
+      # Include direct package.json updates
+      - dependency-type: direct
+
+  # Update GitHub Actions
+  - package-ecosystem: github-actions
+    directory: /
+
+    # See the npm entry above
+    commit-message:
+      prefix: '#patch build(deps)'
+
+    # Schedule run every Monday, local time
+    schedule:
+      interval: weekly
+      time: '10:30'
+      timezone: 'Europe/London'
+
+    # See the npm entry above
+    cooldown:
+      default-days: 7
+
+  # Update the Schemathesis image used by the contract tests
+  - package-ecosystem: docker-compose
+    directory: /test/contract
+
+    # See the npm entry above
+    commit-message:
+      prefix: '#patch build(deps)'
+
+    # Schedule run every Monday, local time
+    schedule:
+      interval: weekly
+      time: '10:30'
+      timezone: 'Europe/London'
+
+    # See the npm entry above
+    cooldown:
+      default-days: 7
