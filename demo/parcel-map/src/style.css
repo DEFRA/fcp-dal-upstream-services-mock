@@ -10,7 +10,7 @@ body {
 
 body {
   display: grid;
-  grid-template-columns: 340px 1fr;
+  grid-template-columns: 340px 1fr 280px;
   font:
     14px/1.4 system-ui,
     sans-serif;
@@ -124,4 +124,79 @@ code {
 
 .map {
   height: 100%;
+  min-width: 0;
+}
+
+.parcels {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  padding: 16px;
+  overflow: hidden;
+  border-left: 1px solid #b1b4b6;
+  background: #f3f2f1;
+}
+
+.parcels input {
+  width: 100%;
+  padding: 4px 6px;
+  font: inherit;
+}
+
+/* Only the rows in view are rendered (see main.js), each absolutely positioned */
+.parcel-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  border: 1px solid #b1b4b6;
+  background: #fff;
+}
+
+.parcel-list ul {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.parcel-list li {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 28px;
+}
+
+.parcel-list button {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  padding: 0 8px;
+  border: 0;
+  border-bottom: 1px solid #dfe0e1;
+  background: none;
+  font:
+    12px/1 ui-monospace,
+    monospace;
+  text-align: left;
+  cursor: pointer;
+}
+
+.parcel-list button:hover {
+  background: #f3f2f1;
+}
+
+.parcel-list button[aria-current='true'] {
+  background: #ffdd00;
+}
+
+.parcel-list button:disabled {
+  color: #505a5f;
+  cursor: default;
+}
+
+.parcel-list .area {
+  color: #505a5f;
 }

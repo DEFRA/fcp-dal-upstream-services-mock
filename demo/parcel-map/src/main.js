@@ -356,7 +356,9 @@ const parcelSource = new VectorSource({
   }
 })
 
-let selectedParcel = null
+// The selected parcel's ID, as a string. Kept by ID rather than as a feature, so a parcel
+// picked from the list can be selected before its tile has loaded.
+let selectedParcelId = null
 
 const parcelStroke = new Stroke({ color: '#00703c', width: 1.5 })
 const parcelFill = new Fill({ color: 'rgba(0, 112, 60, 0.2)' })
@@ -364,7 +366,7 @@ const selectedStroke = new Stroke({ color: '#ffdd00', width: 3 })
 const selectedFill = new Fill({ color: 'rgba(255, 221, 0, 0.35)' })
 
 const parcelStyle = (feature, resolution) => {
-  const selected = feature === selectedParcel
+  const selected = String(feature.getId()) === selectedParcelId
   return new Style({
     stroke: selected ? selectedStroke : parcelStroke,
     fill: selected ? selectedFill : parcelFill,
@@ -492,6 +494,19 @@ const showSelected = (feature) => {
   }
 }
 
+const selectParcel = (id) => {
+  selectedParcelId = id
+  parcelLayer.changed()
+  showSelected(id === null ? null : parcelSource.getFeatureById(id))
+  renderParcelList()
+}
+
+// A parcel picked from the list is selected straight away, but its tile may not have
+// loaded yet: fill in its details once it does.
+parcelSource.on('addfeature', ({ feature }) => {
+  if (String(feature.getId()) === selectedParcelId) showSelected(feature)
+})
+
 map.on('singleclick', (event) => {
   const showingClusters = view.getResolution() >= DETAIL_MAX_RESOLUTION
 
@@ -520,12 +535,11 @@ map.on('singleclick', (event) => {
     return
   }
 
-  selectedParcel =
-    map.forEachFeatureAtPixel(event.pixel, (feature) => feature, {
-      layerFilter: (layer) => layer === parcelLayer
-    }) ?? null
-  parcelLayer.changed()
-  showSelected(selectedParcel)
+  const feature = map.forEachFeatureAtPixel(event.pixel, (feature) => feature, {
+    layerFilter: (layer) => layer === parcelLayer
+  })
+  selectParcel(feature ? String(feature.getId()) : null)
+  scrollParcelIntoView(selectedParcelId)
 })
 
 map.on('pointermove', (event) => {
@@ -596,3 +610,144 @@ sourceSelect.addEventListener('change', () => {
 
 document.querySelector('#source-details').textContent =
   `Organisation ${ORG_ID} from ${SOURCES[SOURCE].label}. Add ?org=… to the URL to change it.`
+
+// ---------------------------------------------------------------------------------------
+// Parcel list: every parcel in the organisation, from /parcels/historic/{date}
+// ---------------------------------------------------------------------------------------
+
+// Today as upstream's historic date, e.g. 16-Dec-26
+const historicDate = (date) => {
+  const day = String(date.getDate()).padStart(2, '0')
+  const month = date.toLocaleString('en-GB', { month: 'short' }).slice(0, 3)
+  const year = String(date.getFullYear()).slice(-2)
+  return `${day}-${month}-${year}`
+}
+
+// Where a parcel is, without loading its geometry. A parcelId is a position within its
+// sheet to 10 m (2 easting digits, then 2 northing digits), so this is the middle of that
+// 10 m square. Null if the reference isn't in that form.
+const parcelLocation = ({ sheetId, parcelId }) => {
+  const sheet = gridSquare(sheetId)
+  const digits = /^(\d{2})(\d{2})$/.exec(parcelId)
+  if (!sheet || sheet.metres !== 1000 || !digits) return null
+  return [
+    sheet.easting + Number(digits[1]) * 10 + 5,
+    sheet.northing + Number(digits[2]) * 10 + 5
+  ]
+}
+
+const PARCEL_ROW_HEIGHT = 28 // matches .parcel-list li in style.css
+const PARCEL_ROW_OVERSCAN = 10 // rows rendered above and below the visible ones
+const parcelListElement = document.querySelector('#parcel-list')
+const parcelRowsElement = document.querySelector('#parcel-rows')
+const parcelCountElement = document.querySelector('#parcel-count')
+const parcelFilterInput = document.querySelector('#parcel-filter')
+
+let allParcels = []
+let shownParcels = []
+
+// Large organisations have tens of thousands of parcels, so only the rows in view are in
+// the DOM. The list is given its full height, and the rows are positioned within it.
+function renderParcelList() {
+  parcelRowsElement.style.height = `${shownParcels.length * PARCEL_ROW_HEIGHT}px`
+  const { scrollTop, clientHeight } = parcelListElement
+  const first = Math.max(
+    0,
+    Math.floor(scrollTop / PARCEL_ROW_HEIGHT) - PARCEL_ROW_OVERSCAN
+  )
+  const last = Math.min(
+    shownParcels.length,
+    Math.ceil((scrollTop + clientHeight) / PARCEL_ROW_HEIGHT) +
+      PARCEL_ROW_OVERSCAN
+  )
+  const rows = []
+  for (let index = first; index < last; index++) {
+    const parcel = shownParcels[index]
+    const item = document.createElement('li')
+    item.style.top = `${index * PARCEL_ROW_HEIGHT}px`
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.dataset.id = parcel.id
+    button.disabled = !parcel.location
+    button.title = parcel.location
+      ? `Show ${parcel.label} on the map`
+      : `${parcel.label} has no grid reference to locate it by`
+    if (parcel.id === selectedParcelId)
+      button.setAttribute('aria-current', 'true')
+    const label = document.createElement('span')
+    label.textContent = parcel.label
+    const area = document.createElement('span')
+    area.className = 'area'
+    area.textContent = parcel.area
+    button.append(label, area)
+    item.append(button)
+    rows.push(item)
+  }
+  parcelRowsElement.replaceChildren(...rows)
+}
+
+const scrollParcelIntoView = (id) => {
+  const index = shownParcels.findIndex((parcel) => parcel.id === id)
+  if (index === -1) return
+  const top = index * PARCEL_ROW_HEIGHT
+  const { scrollTop, clientHeight } = parcelListElement
+  if (top < scrollTop || top + PARCEL_ROW_HEIGHT > scrollTop + clientHeight) {
+    parcelListElement.scrollTop = top - clientHeight / 2 + PARCEL_ROW_HEIGHT / 2
+  }
+}
+
+const updateParcelCount = () => {
+  const total = allParcels.length.toLocaleString('en-GB')
+  parcelCountElement.textContent =
+    shownParcels.length === allParcels.length
+      ? `${total} parcels`
+      : `${shownParcels.length.toLocaleString('en-GB')} of ${total} parcels`
+}
+
+// Matches the sheet and parcel ID together, ignoring spaces and case, so "ss7607 9466",
+// "SS76079466" and "SS76" all work.
+const applyParcelFilter = () => {
+  const query = parcelFilterInput.value.replaceAll(/\s/g, '').toUpperCase()
+  shownParcels = query
+    ? allParcels.filter((parcel) => parcel.key.includes(query))
+    : allParcels
+  parcelListElement.scrollTop = 0
+  updateParcelCount()
+  renderParcelList()
+}
+
+parcelFilterInput.addEventListener('input', applyParcelFilter)
+parcelListElement.addEventListener('scroll', renderParcelList)
+new ResizeObserver(renderParcelList).observe(parcelListElement)
+
+parcelRowsElement.addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-id]')
+  if (!button) return
+  const parcel = allParcels.find(({ id }) => id === button.dataset.id)
+  if (!parcel?.location) return
+  selectParcel(parcel.id)
+  // Zoom in far enough to show parcels (and their labels), so its tile loads
+  view.animate({
+    center: parcel.location,
+    resolution: Math.min(view.getResolution(), LABEL_MAX_RESOLUTION / 2),
+    duration: 500
+  })
+})
+
+fetchJson(`/parcels/historic/${historicDate(new Date())}`)
+  .then((parcels) => {
+    allParcels = parcels
+      .map((parcel) => ({
+        id: String(parcel.id),
+        label: `${parcel.sheetId} ${parcel.parcelId}`,
+        key: `${parcel.sheetId}${parcel.parcelId}`.toUpperCase(),
+        area: `${Number(parcel.area).toFixed(2)} ha`,
+        location: parcelLocation(parcel)
+      }))
+      .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
+    applyParcelFilter()
+  })
+  .catch((error) => {
+    console.error('Failed to load parcels', error)
+    parcelCountElement.textContent = `Couldn't load parcels (${error.message})`
+  })

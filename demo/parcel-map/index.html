@@ -65,6 +65,20 @@
       </section>
     </aside>
     <main id="map" class="map"></main>
+    <aside class="parcels" aria-labelledby="parcels-heading">
+      <h2 id="parcels-heading">Parcels</h2>
+      <p id="parcel-count" class="hint">Loading…</p>
+      <label for="parcel-filter">Filter by sheet and parcel ID</label>
+      <input
+        id="parcel-filter"
+        type="search"
+        placeholder="e.g. SS7607 or SS76079466"
+        autocomplete="off"
+      />
+      <div id="parcel-list" class="parcel-list" tabindex="0">
+        <ul id="parcel-rows"></ul>
+      </div>
+    </aside>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

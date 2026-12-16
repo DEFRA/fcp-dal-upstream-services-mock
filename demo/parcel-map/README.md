@@ -9,6 +9,10 @@ land APIs:
   `TileGrid`. Each tile is one request to `/lms/organisation/{organisationId}/geometries`, either by group or by
   bounding box (see below).
 
+- **Parcel list**: every parcel from `/lms/organisation/{organisationId}/parcels/historic/{today}`, on the right of
+  the map. Filter it by sheet and parcel ID, and click a parcel to zoom to it and select it. A parcelId is the
+  parcel's position within its sheet to 10 m, so the demo can zoom to a parcel before its geometry has loaded.
+
 ## Tiles
 
 Choose how tiles are requested in the side panel, or with `?tiles=group` (the default) or `?tiles=bbox` in the URL.
@@ -104,6 +108,8 @@ To use an OS Maps API basemap in EPSG:27700 instead of OpenStreetMap reprojected
 ## Assumptions to confirm with upstream
 
 - Which coordinate system `/centroids` and `/geometries` use upstream. The mock uses EPSG:27700 throughout.
+- That a real parcelId is always the parcel's position in its sheet to 10 m, which the parcel list uses to zoom to a
+  parcel. If it isn't, the map zooms to the wrong place, and the parcel is only highlighted once you pan to it.
 - `/centroids` takes no `historicDate`, so the zoomed-out view can't show historic data.
 - Which centroid upstream's `bbox` filter uses (a true centroid, which can fall outside an odd-shaped parcel, or a
   point on the surface like `/centroids`), and which edges of the box count.
