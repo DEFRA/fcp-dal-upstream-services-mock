@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Parcel map demo</title>
+  </head>
+  <body>
+    <aside class="panel">
+      <h1>Parcel map demo</h1>
+      <p class="hint">
+        OpenLayers in British National Grid (EPSG:27700). When zoomed out,
+        parcel centroids (<code>/centroids</code>) are clustered in the browser.
+        When zoomed in, parcel geometries load one national grid tile at a time,
+        by group (<code>/geometries?bbox=0,0,0,0&amp;group=…</code>) or by
+        bounding box (<code>/geometries?bbox=minX,minY,maxX,maxY</code>).
+      </p>
+
+      <section>
+        <h2>View</h2>
+        <p id="mode" class="mode"></p>
+      </section>
+
+      <section>
+        <h2>Tiles</h2>
+        <label for="tile-mode">Request each tile's parcels by</label>
+        <select id="tile-mode">
+          <option value="group">Group (a sheetId prefix)</option>
+          <option value="bbox">Bounding box</option>
+        </select>
+        <label for="tile-size" id="tile-size-label">Tile size</label>
+        <select id="tile-size"></select>
+      </section>
+
+      <section>
+        <h2>Data source</h2>
+        <label for="source"
+          >Load <code>/centroids</code> and <code>/geometries</code> from</label
+        >
+        <select id="source">
+          <option value="mock">Local DAL mock (synthetic data)</option>
+          <option value="proxy">DAL mock proxy (real upstream data)</option>
+        </select>
+        <p id="source-details" class="hint"></p>
+      </section>
+
+      <section>
+        <h2>Debug</h2>
+        <label
+          ><input type="checkbox" id="show-tiles" checked /> Show tile
+          outlines</label
+        >
+      </section>
+
+      <section>
+        <h2>Selected parcel</h2>
+        <dl id="selected" class="selected">
+          <dd>Zoom in and click a parcel</dd>
+        </dl>
+      </section>
+
+      <section class="log">
+        <h2>Requests</h2>
+        <ol id="request-log"></ol>
+      </section>
+    </aside>
+    <main id="map" class="map"></main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

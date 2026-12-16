@@ -1,0 +1,127 @@
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  display: grid;
+  grid-template-columns: 340px 1fr;
+  font:
+    14px/1.4 system-ui,
+    sans-serif;
+  color: #0b0c0c;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  overflow: hidden;
+  border-right: 1px solid #b1b4b6;
+  background: #f3f2f1;
+}
+
+h1 {
+  margin: 0;
+  font-size: 20px;
+}
+
+h2 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #505a5f;
+}
+
+label {
+  display: block;
+  margin-bottom: 4px;
+}
+
+select + label {
+  margin-top: 8px;
+}
+
+code {
+  font-size: 12px;
+}
+
+.hint {
+  margin: 0;
+  color: #505a5f;
+}
+
+.mode {
+  margin: 0;
+  font-weight: 600;
+}
+
+.selected {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 12px;
+  margin: 0;
+}
+
+.selected dt {
+  color: #505a5f;
+}
+
+.selected dd {
+  margin: 0;
+}
+
+.log {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+
+.log ol {
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  font:
+    12px/1.5 ui-monospace,
+    monospace;
+}
+
+.log li {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 8px;
+  padding: 2px 0;
+  border-bottom: 1px solid #dfe0e1;
+}
+
+.log .path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.log .HIT {
+  color: #00703c;
+}
+
+.log .MISS {
+  color: #b58840;
+}
+
+.log .error {
+  color: #d4351c;
+}
+
+.map {
+  height: 100%;
+}
