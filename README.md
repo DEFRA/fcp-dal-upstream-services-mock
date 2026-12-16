@@ -150,7 +150,7 @@ More information about each logical area of the API can be found by accessing it
 
 | Endpoint                              | Description                                                                                                                                      |
 | :------------------------------------ | :----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET: /health`                        | Basic platform health check                                                                                                                      |
+| `GET: /health`                        | Basic platform health check, with the deployed `version` (`null` locally)                                                                        |
 | `GET: /schemata/authenticate.yml`     | Defines the API for `Authenticate` question answers at `/extapi/external-auth/security-answers/{crn}`                                            |
 | `GET: /schemata/email-validation.yml` | Defines the API for `email validation` records at `/extapi/external-auth/email-validation`                                                       |
 | `GET: /schemata/organisation.yml`     | Defines the API for `organisation` data at `/extapi/organisation`                                                                                |

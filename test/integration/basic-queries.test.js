@@ -5,6 +5,7 @@ describe('Basic queries for faked routes', () => {
   beforeAll(async () => {
     process.env = { ...PROCESS_ENV }
     process.env.PORT = '0' // Set to any free port, so it can't clash with other test files
+    process.env.SERVICE_VERSION = '1.2.3'
     const { startServer } = await import('../../src/server.js')
     mockServer = await startServer()
   })
@@ -14,14 +15,17 @@ describe('Basic queries for faked routes', () => {
   })
 
   describe('Health route', () => {
-    it('Should respond successfully for /health', async () => {
+    it('Should respond successfully for /health, with the service version', async () => {
+      // act
       const response = await mockServer.inject({
         method: 'GET',
         url: '/health'
       })
+
+      // assert
       expect(response.statusCode).toBe(200)
       const json = JSON.parse(response.payload)
-      expect(json).toEqual({ message: 'success' })
+      expect(json).toEqual({ message: 'success', version: '1.2.3' })
     })
   })
 
