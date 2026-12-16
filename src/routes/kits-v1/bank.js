@@ -196,6 +196,22 @@ const buildValidateFailure = (account) => ({
   }
 })
 
+// upstream (spring) rejects a request body that isn't json, or no body at all, before reading it,
+// with spring's own error body
+const unsupportedMediaType = (h, path) =>
+  h
+    .response({
+      timestamp: new Date().toISOString().replace('Z', '+00:00'),
+      status: 415,
+      error: 'Unsupported Media Type',
+      path
+    })
+    .code(415)
+
+const isJsonRequest = (request) =>
+  request.headers['content-type']?.split(';')[0].trim().toLowerCase() ===
+  'application/json'
+
 export const bank = [
   {
     method: 'POST',
@@ -281,6 +297,10 @@ export const bank = [
     method: 'POST',
     path: '/bank-change-service/v1/validate',
     handler: async (request, h) => {
+      if (!isJsonRequest(request)) {
+        return unsupportedMediaType(h, '/bank-change-service/v1/validate')
+      }
+
       const body = request.payload
       if (!body || typeof body !== 'object') {
         return errorResponse(
