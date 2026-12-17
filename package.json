@@ -47,7 +47,7 @@
   },
   "devDependencies": {
     "@redocly/cli": "2.61.0",
-    "@vitest/coverage-v8": "4.1.12",
+    "@vitest/coverage-v8": "5.1.2",
     "dotenv-cli": "^10.0.0",
     "eslint": "10.13.0",
     "globals": "^17.7.0",
@@ -56,7 +56,7 @@
     "nodemon": "^3.1.7",
     "prettier": "^3.3.3",
     "tough-cookie": "^6.0.2",
-    "vitest": "4.1.12",
+    "vitest": "5.1.2",
     "fcp-sfd-core": "github:DEFRA/fcp-sfd-core#95f58ade56b2d0dd0f15bdcba6a5f37a54bcc939"
   },
   "overrides": {
