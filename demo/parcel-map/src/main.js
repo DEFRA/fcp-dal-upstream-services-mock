@@ -3,6 +3,7 @@ import './style.css'
 import proj4 from 'proj4'
 import Feature from 'ol/Feature.js'
 import OlMap from 'ol/Map.js'
+import Control from 'ol/control/Control.js'
 import View from 'ol/View.js'
 import { boundingExtent, buffer, getCenter } from 'ol/extent.js'
 import GeoJSON from 'ol/format/GeoJSON.js'
@@ -64,6 +65,15 @@ const TILE_MODE = TILE_MODES.includes(params.get('tiles'))
   ? params.get('tiles')
   : DEFAULT_TILE_MODE
 const BY_GROUP = TILE_MODE === 'group'
+
+// Where the zoomed-out clusters' points come from:
+//   centroids - /centroids, one point inside each parcel
+//   parcels   - /parcels/historic/{date}, each parcel's position from its sheetId and
+//               parcelId (see parcelLocation)
+const CLUSTER_SOURCES = ['centroids', 'parcels']
+const CLUSTER_SOURCE = CLUSTER_SOURCES.includes(params.get('clusters'))
+  ? params.get('clusters')
+  : 'centroids'
 
 const requestedGroupSize = Number(params.get('groupSize'))
 const GROUP_SIZE = isValidGroupSize(requestedGroupSize)
@@ -150,10 +160,40 @@ const fetchJson = async (path) => {
 }
 
 // ---------------------------------------------------------------------------------------
+// Parcels: every parcel in the organisation, for the parcel list and (optionally) clusters
+// ---------------------------------------------------------------------------------------
+
+// Today as upstream's historic date, e.g. 16-Dec-26
+const historicDate = (date) => {
+  const day = String(date.getDate()).padStart(2, '0')
+  const month = date.toLocaleString('en-GB', { month: 'short' }).slice(0, 3)
+  const year = String(date.getFullYear()).slice(-2)
+  return `${day}-${month}-${year}`
+}
+
+// Where a parcel is, without loading its geometry. A parcelId is a position within its
+// sheet to 10 m (2 easting digits, then 2 northing digits), so this is the middle of that
+// 10 m square. Null if the reference isn't in that form.
+const parcelLocation = ({ sheetId, parcelId }) => {
+  const sheet = gridSquare(sheetId)
+  const digits = /^(\d{2})(\d{2})$/.exec(parcelId)
+  if (!sheet || sheet.metres !== 1000 || !digits) return null
+  return [
+    sheet.easting + Number(digits[1]) * 10 + 5,
+    sheet.northing + Number(digits[2]) * 10 + 5
+  ]
+}
+
+const parcelsRequest = fetchJson(
+  `/parcels/historic/${historicDate(new Date())}`
+)
+
+// ---------------------------------------------------------------------------------------
 // Zoomed out: clusters
 // ---------------------------------------------------------------------------------------
 
-// One point per parcel from /centroids, clustered in the browser so counts follow the zoom.
+// One point per parcel, from /centroids or /parcels (see CLUSTER_SOURCE), clustered in the
+// browser so counts follow the zoom.
 //
 // With minDistance equal to distance, OpenLayers places each cluster on the parcel that
 // started it (rather than the average of its members), and those starting parcels are always
@@ -163,19 +203,36 @@ const CLUSTER_DISTANCE = 60
 const CLUSTER_STROKE_WIDTH = 2
 const MAX_CLUSTER_RADIUS = CLUSTER_DISTANCE / 2 - CLUSTER_STROKE_WIDTH / 2 - 1 // 1px gap
 
-const centroidSource = new VectorSource()
-const centroidClusterSource = new Cluster({
-  source: centroidSource,
+const clusterPointSource = new VectorSource()
+const clusterSource = new Cluster({
+  source: clusterPointSource,
   distance: CLUSTER_DISTANCE,
   minDistance: CLUSTER_DISTANCE
 })
-fetchJson('/centroids')
-  .then((centroids) =>
-    centroidSource.addFeatures(
-      centroids.map(({ x, y }) => new Feature(new Point([x, y])))
+const clusterDetailsElement = document.querySelector('#cluster-details')
+const clusterPoints =
+  CLUSTER_SOURCE === 'parcels'
+    ? parcelsRequest.then((parcels) => {
+        const points = parcels.map(parcelLocation).filter(Boolean)
+        const skipped = parcels.length - points.length
+        clusterDetailsElement.textContent = skipped
+          ? `${skipped.toLocaleString('en-GB')} of ${parcels.length.toLocaleString('en-GB')} parcels have no sheetId and parcelId to place them by, so aren't clustered.`
+          : 'Each point is the 10 m square its parcelId names in its sheet.'
+        return points
+      })
+    : fetchJson('/centroids').then((centroids) =>
+        centroids.map(({ x, y }) => [x, y])
+      )
+clusterPoints
+  .then((points) =>
+    clusterPointSource.addFeatures(
+      points.map((point) => new Feature(new Point(point)))
     )
   )
-  .catch((error) => console.error('Failed to load centroids', error))
+  .catch((error) => {
+    console.error(`Failed to load cluster points from ${CLUSTER_SOURCE}`, error)
+    clusterDetailsElement.textContent = `Couldn't load clusters (${error.message})`
+  })
 
 const clusterStyles = new Map()
 const clusterStyle = (feature) => {
@@ -209,7 +266,7 @@ const clusterStyle = (feature) => {
 }
 
 const clusterLayer = new VectorLayer({
-  source: centroidClusterSource,
+  source: clusterSource,
   style: clusterStyle,
   minResolution: DETAIL_MAX_RESOLUTION
 })
@@ -233,18 +290,26 @@ const tilesForExtent = tileStrategy(tileGrid)
 const tileKey = (x, y) =>
   `${Math.floor(x / TILE_WIDTH)},${Math.floor(y / TILE_HEIGHT)}`
 
-// Which tiles have parcels, so empty ones aren't requested. /centroids/groups?groupSize=6
-// returns one feature per 1 km sheet the organisation has parcels in, and each parcel is in
-// the tile its sheet is in: by group, because the group is a sheetId prefix, and by bbox,
-// because a parcel's centroid is in its sheet. Tiles are at least 1 km each way, except
-// 500 m bbox tiles, where all four tiles in a sheet with parcels are requested.
-// If the request fails, every tile is requested, as before.
-const occupiedTiles = fetchJson('/centroids/groups?groupSize=6')
-  .then(({ features }) => {
+// Which tiles have parcels, so empty ones aren't requested. This needs the 1 km sheets the
+// organisation has parcels in, from:
+//   centroids - /centroids/groups?groupSize=6, one feature per sheet
+//   parcels   - the sheetIds in /parcels, which is already loaded, so no extra request
+// Each parcel is in the tile its sheet is in: by group, because the group is a sheetId
+// prefix, and by bbox, because a parcel's centroid is in its sheet. Tiles are at least 1 km
+// each way, except 500 m bbox tiles, where all four tiles in a sheet with parcels are
+// requested. If the request fails, every tile is requested.
+const occupiedSheets =
+  CLUSTER_SOURCE === 'parcels'
+    ? parcelsRequest.then((parcels) => parcels.map(({ sheetId }) => sheetId))
+    : fetchJson('/centroids/groups?groupSize=6').then(({ features }) =>
+        // Upstream returns a null feature for some requests, so skip anything unexpected
+        features.map((feature) => feature?.groupId)
+      )
+const occupiedTiles = occupiedSheets
+  .then((sheetIds) => {
     const tiles = new Set()
-    for (const feature of features) {
-      // Upstream returns a null feature for some requests, so skip anything unexpected
-      const square = feature && gridSquare(feature.groupId)
+    for (const sheetId of new Set(sheetIds)) {
+      const square = sheetId && gridSquare(sheetId)
       if (!square) continue
       const { easting, northing, metres } = square
       const stepX = Math.min(metres, TILE_WIDTH)
@@ -259,7 +324,7 @@ const occupiedTiles = fetchJson('/centroids/groups?groupSize=6')
   })
   .catch((error) => {
     console.error(
-      'Failed to load group centroids: requesting every tile',
+      `Failed to load occupied sheets from ${CLUSTER_SOURCE}: requesting every tile`,
       error
     )
     return null
@@ -280,6 +345,19 @@ const tileRequest = (extent) => {
     tile: bboxTileLabel(minX, minY, BBOX_TILE_SIZE),
     path: `/geometries?bbox=${minX},${minY},${maxX},${maxY}`
   }
+}
+
+// Loading indicator, shown at the top right of the map while any tile's parcels are being
+// requested (added to the map as a control below).
+const loadingTiles = new Set()
+const loadingElement = document.createElement('div')
+loadingElement.className = 'tile-loading ol-unselectable'
+loadingElement.setAttribute('role', 'status')
+loadingElement.hidden = true
+const updateLoading = () => {
+  const count = loadingTiles.size
+  loadingElement.hidden = count === 0
+  loadingElement.textContent = `Loading ${count} ${count === 1 ? 'tile' : 'tiles'}…`
 }
 
 // Debug layer: outline each tile with its name and what happened to it.
@@ -313,6 +391,8 @@ const parcelSource = new VectorSource({
       return
     }
     markTile(extent, tile, 'loading…')
+    loadingTiles.add(tile)
+    updateLoading()
     fetchJson(path)
       .then(({ features }) => {
         // Upstream's CapdFeatureCollection omits "type", which the GeoJSON reader needs
@@ -352,6 +432,10 @@ const parcelSource = new VectorSource({
           parcelSource.removeLoadedExtent(extent)
           parcelSource.changed()
         }, delay)
+      })
+      .finally(() => {
+        loadingTiles.delete(tile)
+        updateLoading()
       })
   }
 })
@@ -397,15 +481,17 @@ const tileOutlineLayer = new VectorLayer({
   source: tileOutlineSource,
   style: (feature, resolution) =>
     new Style({
-      stroke: new Stroke({
-        color: feature.get('status').includes('error')
-          ? '#d4351c'
-          : feature.get('status').startsWith('no parcels')
-            ? 'rgba(80, 90, 95, 0.3)'
-            : '#1d70b8',
-        width: 1,
-        lineDash: [6, 4]
-      }),
+      // Requested tiles are outlined in red. Failed tiles are red too, so they get a
+      // thicker, solid line to stand out.
+      stroke: feature.get('status').includes('error')
+        ? new Stroke({ color: '#d4351c', width: 3 })
+        : new Stroke({
+            color: feature.get('status').startsWith('no parcels')
+              ? 'rgba(80, 90, 95, 0.3)'
+              : '#d4351c',
+            width: 1,
+            lineDash: [6, 4]
+          }),
       text:
         Math.min(TILE_WIDTH, TILE_HEIGHT) / resolution >= TILE_LABEL_MIN_PIXELS
           ? new Text({
@@ -459,6 +545,7 @@ const map = new OlMap({
   ],
   view
 })
+map.addControl(new Control({ element: loadingElement }))
 
 // ---------------------------------------------------------------------------------------
 // Interaction
@@ -600,6 +687,14 @@ tileSizeSelect.addEventListener('change', () => {
   location.search = params.toString()
 })
 
+// Changing where clusters come from reloads, like the other settings
+const clusterSourceSelect = document.querySelector('#cluster-source')
+clusterSourceSelect.value = CLUSTER_SOURCE
+clusterSourceSelect.addEventListener('change', () => {
+  params.set('clusters', clusterSourceSelect.value)
+  location.search = params.toString()
+})
+
 // Changing the data source discards everything loaded, so reload with it in the URL.
 const sourceSelect = document.querySelector('#source')
 sourceSelect.value = SOURCE
@@ -614,27 +709,6 @@ document.querySelector('#source-details').textContent =
 // ---------------------------------------------------------------------------------------
 // Parcel list: every parcel in the organisation, from /parcels/historic/{date}
 // ---------------------------------------------------------------------------------------
-
-// Today as upstream's historic date, e.g. 16-Dec-26
-const historicDate = (date) => {
-  const day = String(date.getDate()).padStart(2, '0')
-  const month = date.toLocaleString('en-GB', { month: 'short' }).slice(0, 3)
-  const year = String(date.getFullYear()).slice(-2)
-  return `${day}-${month}-${year}`
-}
-
-// Where a parcel is, without loading its geometry. A parcelId is a position within its
-// sheet to 10 m (2 easting digits, then 2 northing digits), so this is the middle of that
-// 10 m square. Null if the reference isn't in that form.
-const parcelLocation = ({ sheetId, parcelId }) => {
-  const sheet = gridSquare(sheetId)
-  const digits = /^(\d{2})(\d{2})$/.exec(parcelId)
-  if (!sheet || sheet.metres !== 1000 || !digits) return null
-  return [
-    sheet.easting + Number(digits[1]) * 10 + 5,
-    sheet.northing + Number(digits[2]) * 10 + 5
-  ]
-}
 
 const PARCEL_ROW_HEIGHT = 28 // matches .parcel-list li in style.css
 const PARCEL_ROW_OVERSCAN = 10 // rows rendered above and below the visible ones
@@ -734,7 +808,30 @@ parcelRowsElement.addEventListener('click', (event) => {
   })
 })
 
-fetchJson(`/parcels/historic/${historicDate(new Date())}`)
+// Once the parcels have loaded, fit the map to them all, unless you've already moved it.
+// Each parcel's position is from its sheetId and parcelId (see parcelLocation), which is a
+// point in the parcel rather than its edges, so add a margin for the parcels' extent.
+const PARCELS_FIT_MARGIN = 500 // metres
+const PARCELS_FIT_MIN_RESOLUTION = 2 // metres per pixel, so one small farm isn't too close
+const initialCenter = view.getCenter()
+const initialResolution = view.getResolution()
+const fitToParcels = (parcels) => {
+  const points = parcels.map(({ location }) => location).filter(Boolean)
+  if (!points.length) return
+  const [x, y] = view.getCenter()
+  const moved =
+    x !== initialCenter[0] ||
+    y !== initialCenter[1] ||
+    view.getResolution() !== initialResolution
+  if (moved) return
+  view.fit(buffer(boundingExtent(points), PARCELS_FIT_MARGIN), {
+    padding: [40, 40, 40, 40],
+    minResolution: PARCELS_FIT_MIN_RESOLUTION,
+    duration: 500
+  })
+}
+
+parcelsRequest
   .then((parcels) => {
     allParcels = parcels
       .map((parcel) => ({
@@ -746,6 +843,7 @@ fetchJson(`/parcels/historic/${historicDate(new Date())}`)
       }))
       .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
     applyParcelFilter()
+    fitToParcels(allParcels)
   })
   .catch((error) => {
     console.error('Failed to load parcels', error)

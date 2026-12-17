@@ -4,14 +4,18 @@ Shows an organisation's land parcels on a map in British National Grid (EPSG:277
 land APIs:
 
 - **Zoomed out**: one point per parcel from `/lms/organisation/{organisationId}/centroids`, clustered in the browser
-  with `ol/source/Cluster`, so the counts change as you zoom. Clusters never overlap.
+  with `ol/source/Cluster`, so the counts change as you zoom. Clusters never overlap. To cluster each parcel's
+  position from `/parcels/historic/{today}` instead (the 10 m square its parcelId names in its sheet), choose it in the
+  side panel or add `?clusters=parcels` to the URL. That's one fewer request, as the parcel list already loads
+  `/parcels`.
 - **Zoomed in**: parcel geometries load one tile at a time, using `ol/loadingstrategy.tile` with a custom BNG
   `TileGrid`. Each tile is one request to `/lms/organisation/{organisationId}/geometries`, either by group or by
   bounding box (see below).
 
 - **Parcel list**: every parcel from `/lms/organisation/{organisationId}/parcels/historic/{today}`, on the right of
   the map. Filter it by sheet and parcel ID, and click a parcel to zoom to it and select it. A parcelId is the
-  parcel's position within its sheet to 10 m, so the demo can zoom to a parcel before its geometry has loaded.
+  parcel's position within its sheet to 10 m, so the demo can zoom to a parcel before its geometry has loaded. Once the list loads, the map fits to
+  all the parcels, unless you've already moved it.
 
 ## Tiles
 
@@ -52,11 +56,12 @@ tile's edge, so in both modes the demo also loads tiles within 1 km of the view.
 
 Before loading any tiles, the demo calls `/centroids/groups?groupSize=6` once. It returns one feature for each 1 km
 sheet the organisation has parcels in. A tile is only requested if one of those sheets is in it, and other tiles are
-outlined as "not requested".
+outlined as "not requested". When clusters come from `/parcels` (`?clusters=parcels`), the sheets are the parcels'
+sheetIds instead, so `/centroids/groups` isn't called.
 
 This is exact for both modes and every tile size of 1 km or more. By group, a group is a sheetId prefix. By bbox, a
 parcel's centroid is in its own sheet. A 500 m tile is a quarter of a sheet, so all four tiles of a sheet with parcels
-are requested, even if some are empty. If `/centroids/groups` fails, every tile is requested.
+are requested, even if some are empty. If the sheets can't be loaded, every tile is requested.
 
 ## Run
 

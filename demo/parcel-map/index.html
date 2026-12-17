@@ -9,16 +9,26 @@
     <aside class="panel">
       <h1>Parcel map demo</h1>
       <p class="hint">
-        OpenLayers in British National Grid (EPSG:27700). When zoomed out,
-        parcel centroids (<code>/centroids</code>) are clustered in the browser.
-        When zoomed in, parcel geometries load one national grid tile at a time,
-        by group (<code>/geometries?bbox=0,0,0,0&amp;group=…</code>) or by
-        bounding box (<code>/geometries?bbox=minX,minY,maxX,maxY</code>).
+        OpenLayers in British National Grid (EPSG:27700). When zoomed out, a
+        point per parcel is clustered in the browser. When zoomed in, parcel
+        geometries load one national grid tile at a time, by group
+        (<code>/geometries?bbox=0,0,0,0&amp;group=…</code>) or by bounding box
+        (<code>/geometries?bbox=minX,minY,maxX,maxY</code>).
       </p>
 
       <section>
         <h2>View</h2>
         <p id="mode" class="mode"></p>
+      </section>
+
+      <section>
+        <h2>Clusters</h2>
+        <label for="cluster-source">Cluster points from</label>
+        <select id="cluster-source">
+          <option value="centroids">Centroids (/centroids)</option>
+          <option value="parcels">Parcel IDs (/parcels/historic/{date})</option>
+        </select>
+        <p id="cluster-details" class="hint"></p>
       </section>
 
       <section>
