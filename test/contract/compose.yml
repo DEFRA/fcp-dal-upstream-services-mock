@@ -2,7 +2,7 @@ services:
   contract-tests:
     # NOTE: v4.7.7 is the latest version to avoid issues with checking for request
     # payload bodies with the forbidden "__proto__" property name!!
-    image: schemathesis/schemathesis:4.7.7
+    image: schemathesis/schemathesis:v4.35.3
     entrypoint: sh
     environment:
       SCHEMATHESIS_HOOKS: hooks
