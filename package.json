@@ -12,8 +12,8 @@
     "dev-with-locally-proxied-kits": "NODE_ENV=development dotenv -e .env.mtls -- nodemon --ext js,json -w ./src",
     "git:pre-commit-hook": "npm run lint",
     "postinstall": "./scripts/post-install.sh",
-    "lint": "eslint . && prettier --check . && npm run verify:schemata",
-    "lint:fix": "eslint . --fix && prettier --log-level warn --write .",
+    "lint": "eslint . && npm run format:check && npm run verify:schemata",
+    "lint:fix": "eslint . --fix && npm run format",
     "postversion": "git add package.json package-lock.json && git commit -m $npm_package_version",
     "test": "vitest run --coverage",
     "test:watch": "vitest",
@@ -24,7 +24,9 @@
     "verify:schemata": "redocly lint src/routes/**/*-schema*.yml",
     "test:contract:local": "dotenv -- ./test/contract/check-schema.sh",
     "generate:defraid-token": "dotenv -e .env -- node scripts/get-defra-id-token.js",
-    "check:synthetic-ids": "sfd-id-check --staged"
+    "check:synthetic-ids": "sfd-id-check --staged",
+    "format": "prettier --log-level warn --write .",
+    "format:check": "prettier --check ."
   },
   "author": "Defra DDTS",
   "license": "OGL-UK-3.0",
