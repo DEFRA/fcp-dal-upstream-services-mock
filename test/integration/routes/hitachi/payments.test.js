@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, test } from 'vitest'
 import Hapi from '@hapi/hapi'
 import { retrievePayments } from '../../../../src/factories/payments.factory.js'
 import { payments } from '../../../../src/routes/hitachi/payments.js'
@@ -18,7 +18,7 @@ describe('Fake Payments', () => {
   })
 
   describe('factory', () => {
-    it('should generate payments array matching the schema', () => {
+    test('should generate payments array matching the schema', () => {
       const { PaymentsData } = schema.components.schemas
       const paymentsResponse = retrievePayments('2222222222') // sfd-id-check: allow - FRN
       expect({
@@ -39,7 +39,7 @@ describe('Fake Payments', () => {
       'RSFVendPaymentDetailsService/getSupplierPaymentsPackage'
     const headers = { authorization: 'bearer token' } // dummy token for mock auth
 
-    it('should POST payments response conforming to the schema', async () => {
+    test('should POST payments response conforming to the schema', async () => {
       const { result, statusCode } = await server.inject({
         method: 'POST',
         url,
@@ -57,7 +57,7 @@ describe('Fake Payments', () => {
       expect(result.InfoMessages).toEqual(['No. of payments retrieved = 42'])
     })
 
-    it('should filter payments by FromDate', async () => {
+    test('should filter payments by FromDate', async () => {
       const { result, statusCode } = await server.inject({
         method: 'POST',
         url,
@@ -77,7 +77,7 @@ describe('Fake Payments', () => {
       expect(result.InfoMessages).toEqual(['No. of payments retrieved = 0'])
     })
 
-    it('should filter payments by FromDate', async () => {
+    test('should filter payments by FromDate', async () => {
       const { result, statusCode } = await server.inject({
         method: 'POST',
         url,
@@ -98,7 +98,7 @@ describe('Fake Payments', () => {
       expect(result.InfoMessages).toEqual(['No. of payments retrieved = 0'])
     })
 
-    it('should filter payments by FromDate', async () => {
+    test('should filter payments by FromDate', async () => {
       const { result, statusCode } = await server.inject({
         method: 'POST',
         url,
@@ -120,7 +120,7 @@ describe('Fake Payments', () => {
       expect(result.InfoMessages).toEqual(['No. of payments retrieved = 42'])
     })
 
-    it('honours static data if set', async () => {
+    test('honours static data if set', async () => {
       const { result, statusCode } = await server.inject({
         method: 'POST',
         url,

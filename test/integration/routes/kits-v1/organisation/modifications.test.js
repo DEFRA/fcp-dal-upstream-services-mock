@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 
 describe('Changes to organisation data', () => {
   let mockServer
@@ -47,7 +47,7 @@ describe('Changes to organisation data', () => {
       taxRegistrationNumber: '123456789' // sfd-id-check: allow - tax registration number
     }
 
-    it('should create a new organisation from data provided', async () => {
+    test('should create a new organisation from data provided', async () => {
       const { statusCode, payload } = await mockServer.inject({
         method: 'POST',
         url: '/extapi/organisation/create/11111111',
@@ -73,7 +73,7 @@ describe('Changes to organisation data', () => {
       )
     })
 
-    it("should add the new organisation to the person's orgs", async () => {
+    test("should add the new organisation to the person's orgs", async () => {
       let { statusCode, payload } = await mockServer.inject({
         method: 'POST',
         url: '/extapi/organisation/create/11111111',
@@ -92,7 +92,7 @@ describe('Changes to organisation data', () => {
       )
     })
 
-    it('should create an organisation for a person not yet in any organisation', async () => {
+    test('should create an organisation for a person not yet in any organisation', async () => {
       // person 11111121 exists in static data but is not a customer of any organisation
       let { statusCode, payload } = await mockServer.inject({
         method: 'GET',
@@ -118,7 +118,7 @@ describe('Changes to organisation data', () => {
       ])
     })
 
-    it("should add the creating person to the organisation's people", async () => {
+    test("should add the creating person to the organisation's people", async () => {
       let { statusCode, payload } = await mockServer.inject({
         method: 'POST',
         url: '/extapi/organisation/create/11111111',
@@ -137,7 +137,7 @@ describe('Changes to organisation data', () => {
   })
 
   describe('updateAdditionalOrganisationDetails', () => {
-    it('should update all the additional details of an organisation', async () => {
+    test('should update all the additional details of an organisation', async () => {
       let { statusCode, payload } = await mockServer.inject({
         method: 'GET',
         url: '/extapi/organisation/111111111' // sfd-id-check: allow - organisation ID
@@ -173,7 +173,7 @@ describe('Changes to organisation data', () => {
       })
     })
 
-    it('should partially update the additional details of an organisation', async () => {
+    test('should partially update the additional details of an organisation', async () => {
       let { statusCode, payload } = await mockServer.inject({
         method: 'GET',
         url: '/extapi/organisation/111111111' // sfd-id-check: allow - organisation ID

@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, test } from 'vitest'
 import Hapi from '@hapi/hapi'
 import { emulateUpstreamErrors } from '../../../../../src/common/helpers/fail-action.js'
 import { person } from '../../../../../src/routes/kits-v1/person.js'
@@ -30,7 +30,7 @@ describe('GET /organisation/person/{personId}/summary', () => {
     await server.initialize()
   })
 
-  it('should return the first page of 20 by default', async () => {
+  test('should return the first page of 20 by default', async () => {
     // arrange / act
     const { statusCode, payload } = await summary('?search=')
 
@@ -47,7 +47,7 @@ describe('GET /organisation/person/{personId}/summary', () => {
     })
   })
 
-  it('should return the requested page', async () => {
+  test('should return the requested page', async () => {
     // arrange / act
     const { statusCode, payload } = await summary(
       '?search=&page-size=2&page=3&sort-by=sbi'
@@ -66,7 +66,7 @@ describe('GET /organisation/person/{personId}/summary', () => {
     })
   })
 
-  it.each([
+  test.each([
     ['', 'asc'],
     ['&order=', 'asc'],
     ['&order=asc', 'asc'],
@@ -91,7 +91,7 @@ describe('GET /organisation/person/{personId}/summary', () => {
     expect(names(payload)).toEqual(order === 'asc' ? sorted : sorted.reverse())
   })
 
-  it.each([
+  test.each([
     ['&sort-by=sbi', sbis],
     ['&sort-by=sbi&order=desc', sbis.toReversed()]
   ])('should sort by sbi for %j', async (query, expected) => {
@@ -103,7 +103,7 @@ describe('GET /organisation/person/{personId}/summary', () => {
     expect(JSON.parse(payload)._data.map(({ sbi }) => sbi)).toEqual(expected)
   })
 
-  it.each([
+  test.each([
     ['part of an sbi', `${sbis[2]}`.slice(2), 1],
     ['part of the name, in another case', 'CLEAN CON', 5],
     ['the person id', personId, 0],
@@ -119,7 +119,7 @@ describe('GET /organisation/person/{personId}/summary', () => {
     expect(JSON.parse(payload)._page.totalElements).toBe(expected)
   })
 
-  it('should return an empty page past the end when nothing matches', async () => {
+  test('should return an empty page past the end when nothing matches', async () => {
     // arrange / act
     const { statusCode, payload } = await summary('?search=zzzz&page=2')
 
@@ -137,7 +137,7 @@ describe('GET /organisation/person/{personId}/summary', () => {
     })
   })
 
-  it.each([
+  test.each([
     ['search is missing', '', personId],
     ['search is missing, before page-size', '?page-size=0', personId],
     ['the person does not exist', '?search=', unknownPersonId],
@@ -158,7 +158,7 @@ describe('GET /organisation/person/{personId}/summary', () => {
     })
   })
 
-  it.each([
+  test.each([
     ['page is 0', '?search=&page=0'],
     ['page is past the last page', '?search=&page-size=2&page=4']
   ])('should return a logged 500 when %s', async (_, query) => {
@@ -172,7 +172,7 @@ describe('GET /organisation/person/{personId}/summary', () => {
     )
   })
 
-  it.each([
+  test.each([
     ['?search=&page-size=0'],
     ['?search=&page-size=-1'],
     ['?search=&page-size=0&page=0']
@@ -186,7 +186,7 @@ describe('GET /organisation/person/{personId}/summary', () => {
     expect(payload).toBe('Size must be greater than 0')
   })
 
-  it.each([
+  test.each([
     ['?search=&sort-by=bogus'],
     ['?search=&sort-by=NAME'],
     ['?sort-by=bogus'],
@@ -203,7 +203,7 @@ describe('GET /organisation/person/{personId}/summary', () => {
     })
   })
 
-  it.each([
+  test.each([
     ['?search=&page-size=abc'],
     ['?search=&page-size=1.5'],
     [`?search=&page-size=${2 ** 31}`],
@@ -221,7 +221,7 @@ describe('GET /organisation/person/{personId}/summary', () => {
     })
   })
 
-  it.each([['abc'], ['-1']])(
+  test.each([['abc'], ['-1']])(
     'should return the waf 403 for personId %s',
     async (id) => {
       // arrange / act

@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it, test } from 'vitest'
+import { beforeAll, describe, expect, test } from 'vitest'
 import Hapi from '@hapi/hapi'
 import { config } from '../../../../../src/config.js'
 import { crnToPersonId } from '../../../../../src/factories/id-lookups.js'
@@ -19,7 +19,7 @@ describe('Person routes', () => {
   })
 
   describe('GET /person/{email}/validateEmail', () => {
-    it('should report a known email as duplicated, conforming to the schema', async () => {
+    test('should report a known email as duplicated, conforming to the schema', async () => {
       const { result, statusCode } = await server.inject({
         method: 'GET',
         url: '/person/skeleton@the-closet.net/validateEmail'
@@ -32,7 +32,7 @@ describe('Person routes', () => {
       )
     })
 
-    it('should report an unknown email as not duplicated', async () => {
+    test('should report an unknown email as not duplicated', async () => {
       const { result, statusCode } = await server.inject({
         method: 'GET',
         url: '/person/nobody-with-this-address@example.com/validateEmail'
@@ -41,7 +41,7 @@ describe('Person routes', () => {
       expect(result).toEqual({ _data: { emailDuplicated: false } })
     })
 
-    it('should be case-insensitive when matching emails', async () => {
+    test('should be case-insensitive when matching emails', async () => {
       const { result, statusCode } = await server.inject({
         method: 'GET',
         url: '/person/SKELETON@THE-CLOSET.NET/validateEmail'
@@ -50,7 +50,7 @@ describe('Person routes', () => {
       expect(result).toEqual({ _data: { emailDuplicated: true } })
     })
 
-    it('should URL-decode the email path parameter', async () => {
+    test('should URL-decode the email path parameter', async () => {
       const { result, statusCode } = await server.inject({
         method: 'GET',
         url: `/person/${encodeURIComponent('skeleton@the-closet.net')}/validateEmail`
@@ -59,7 +59,7 @@ describe('Person routes', () => {
       expect(result).toEqual({ _data: { emailDuplicated: true } })
     })
 
-    it('should not error when static fixtures have a null email', async () => {
+    test('should not error when static fixtures have a null email', async () => {
       const { result, statusCode } = await server.inject({
         method: 'GET',
         url: '/person/3010085@example.com/validateEmail'
@@ -68,7 +68,7 @@ describe('Person routes', () => {
       expect(result).toEqual({ _data: { emailDuplicated: false } })
     })
 
-    it('should not report a duplicate when the matching person has not validated their email', async () => {
+    test('should not report a duplicate when the matching person has not validated their email', async () => {
       const { result, statusCode } = await server.inject({
         method: 'GET',
         url: '/person/unvalidated@the-closet.net/validateEmail'
@@ -79,7 +79,7 @@ describe('Person routes', () => {
   })
 
   describe('GET /person/{personId}/{email}/confirm', () => {
-    it('should return 409 when the email is already verified', async () => {
+    test('should return 409 when the email is already verified', async () => {
       const { result, statusCode } = await server.inject({
         method: 'GET',
         url: '/person/11111119/skeleton@the-closet.net/confirm'
@@ -92,7 +92,7 @@ describe('Person routes', () => {
       )
     })
 
-    it('should return 409 when the email is already verified, regardless of case', async () => {
+    test('should return 409 when the email is already verified, regardless of case', async () => {
       const { statusCode } = await server.inject({
         method: 'GET',
         url: '/person/11111119/SKELETON@the-closet.NET/confirm'
@@ -100,7 +100,7 @@ describe('Person routes', () => {
       expect(statusCode).toBe(409)
     })
 
-    it('should return 409 when the email is verified by another person, regardless of case', async () => {
+    test('should return 409 when the email is verified by another person, regardless of case', async () => {
       const { result, statusCode } = await server.inject({
         method: 'GET',
         url: '/person/11111121/SKELETON@the-closet.net/confirm'
@@ -113,7 +113,7 @@ describe('Person routes', () => {
       )
     })
 
-    it('should not update the person record, and should not report the email as validated when the person has not validated their email', async () => {
+    test('should not update the person record, and should not report the email as validated when the person has not validated their email', async () => {
       const { result, statusCode } = await server.inject({
         method: 'GET',
         url: '/person/11111121/unvalidated@the-closet.net/confirm'
@@ -128,7 +128,7 @@ describe('Person routes', () => {
       expect(summaryResult._data.emailValidated).toBe(false)
     })
 
-    it('should return the party digital contact for the person, conforming to the schema', async () => {
+    test('should return the party digital contact for the person, conforming to the schema', async () => {
       const { result, statusCode } = await server.inject({
         method: 'GET',
         url: '/person/11111121/unvalidated@the-closet.net/confirm'
@@ -148,7 +148,7 @@ describe('Person routes', () => {
       )
     })
 
-    it("should echo back the requested email, but report the person's existing email validation status", async () => {
+    test("should echo back the requested email, but report the person's existing email validation status", async () => {
       const { result, statusCode } = await server.inject({
         method: 'GET',
         url: '/person/11111119/someone-else@example.com/confirm'
@@ -158,7 +158,7 @@ describe('Person routes', () => {
       expect(result._data.digitalAddress).toBe('someone-else@example.com')
     })
 
-    it('should report the existing email as not validated when confirming a different email for an unvalidated person', async () => {
+    test('should report the existing email as not validated when confirming a different email for an unvalidated person', async () => {
       const { result, statusCode } = await server.inject({
         method: 'GET',
         url: '/person/11111121/someone-else@example.com/confirm'
@@ -168,7 +168,7 @@ describe('Person routes', () => {
       expect(result._data.digitalAddress).toBe('someone-else@example.com')
     })
 
-    it('should return 404 when the person does not have any email assigned', async () => {
+    test('should return 404 when the person does not have any email assigned', async () => {
       const { result, statusCode } = await server.inject({
         method: 'GET',
         url: '/person/3010085/someone@example.com/confirm'
@@ -177,7 +177,7 @@ describe('Person routes', () => {
       expect(result.message).toBe('Not Found')
     })
 
-    it('should return 403 for an invalid personId', async () => {
+    test('should return 403 for an invalid personId', async () => {
       const { statusCode } = await server.inject({
         method: 'GET',
         url: '/person/not-a-number/someone@example.com/confirm'
@@ -195,7 +195,7 @@ describe('Person routes', () => {
       return result._data.id
     }
 
-    it('should return a 200 for a known digitalContactPartyId, conforming to the schema', async () => {
+    test('should return a 200 for a known digitalContactPartyId, conforming to the schema', async () => {
       const digitalContactPartyId = await getDigitalContactPartyId(
         11111121,
         'unvalidated@the-closet.net'
@@ -216,7 +216,7 @@ describe('Person routes', () => {
       )
     })
 
-    it('should return 200 for a well-formed but unknown digitalContactPartyId', async () => {
+    test('should return 200 for a well-formed but unknown digitalContactPartyId', async () => {
       const { statusCode } = await server.inject({
         method: 'POST',
         url: '/verify-email/999999999', // sfd-id-check: allow - digital contact ID
@@ -226,7 +226,7 @@ describe('Person routes', () => {
       expect(statusCode).toBe(200)
     })
 
-    it.each([
+    test.each([
       ['no body', undefined],
       ['an empty body', '']
     ])(
@@ -256,7 +256,7 @@ describe('Person routes', () => {
       }
     )
 
-    it('should return 403 for an invalid digitalContactPartyId', async () => {
+    test('should return 403 for an invalid digitalContactPartyId', async () => {
       const { statusCode } = await server.inject({
         method: 'POST',
         url: '/verify-email/not-a-number'
@@ -265,7 +265,7 @@ describe('Person routes', () => {
     })
   })
 
-  it('should GET a person conforming to the schema', async () => {
+  test('should GET a person conforming to the schema', async () => {
     const { result, statusCode } = await server.inject({
       method: 'GET',
       url: '/person/11111111/summary'
@@ -278,7 +278,7 @@ describe('Person routes', () => {
     )
   })
 
-  it('should respond with a person conforming to schema when searches POST-ed', async () => {
+  test('should respond with a person conforming to schema when searches POST-ed', async () => {
     const { result, statusCode } = await server.inject({
       method: 'POST',
       url: '/person/search',
@@ -295,7 +295,7 @@ describe('Person routes', () => {
     )
   })
 
-  it('should fetch the same person with ID or CRN', async () => {
+  test('should fetch the same person with ID or CRN', async () => {
     const id = 11111111
     const { result, statusCode } = await server.inject({
       method: 'GET',
@@ -1205,7 +1205,7 @@ describe('Person routes', () => {
         })
       }
 
-      it.each([
+      test.each([
         ['missing', undefined],
         ['null', null]
       ])('should keep the address when it is %s', async (_, address) => {
@@ -1220,7 +1220,7 @@ describe('Person routes', () => {
         expect((await current()).address).toEqual(before.address)
       })
 
-      it('should replace the whole address when one is given', async () => {
+      test('should replace the whole address when one is given', async () => {
         // arrange
         const before = await current()
 
@@ -1237,7 +1237,7 @@ describe('Person routes', () => {
         expect(address.city).toBeNull()
       })
 
-      it('should clear doNotContact to false when it is null', async () => {
+      test('should clear doNotContact to false when it is null', async () => {
         // arrange
         await put(await withChanges({ doNotContact: true }))
         const body = await withChanges({ doNotContact: null })
@@ -1250,7 +1250,7 @@ describe('Person routes', () => {
         expect((await current()).doNotContact).toBe(false)
       })
 
-      it('should clear the other fields when only the names are given', async () => {
+      test('should clear the other fields when only the names are given', async () => {
         // arrange
         const { firstName, lastName, address } = await current()
 
@@ -1274,7 +1274,7 @@ describe('Person routes', () => {
         })
       })
 
-      it.each([['x'], [{ a: 1 }], [[1]]])(
+      test.each([['x'], [{ a: 1 }], [[1]]])(
         'should ignore unknown fields set to %j',
         async (value) => {
           // arrange
@@ -1289,7 +1289,7 @@ describe('Person routes', () => {
         }
       )
 
-      it.each([['x'], [{ a: 1 }], [[1]]])(
+      test.each([['x'], [{ a: 1 }], [[1]]])(
         'should ignore unknown address fields set to %j',
         async (value) => {
           // arrange
@@ -1304,7 +1304,7 @@ describe('Person routes', () => {
         }
       )
 
-      it.each([
+      test.each([
         ['missing', {}],
         ['text/plain', { 'content-type': 'text/plain' }]
       ])(
@@ -1328,7 +1328,7 @@ describe('Person routes', () => {
         }
       )
 
-      it.each([
+      test.each([
         ['broken JSON', '{"firstName":'],
         ['an array', '[]'],
         ['a string', '"x"'],
@@ -1356,7 +1356,7 @@ describe('Person routes', () => {
         }
       )
 
-      it.each([
+      test.each([
         ['an empty body', ''],
         ['no names', '{}'],
         ['an unknown object field', '{"unknownField":{"a":1}}'],
@@ -1372,7 +1372,7 @@ describe('Person routes', () => {
         }
       )
 
-      it.each([
+      test.each([
         ['empty', ''],
         ['null', 'null']
       ])('should return a text 400 when the body is %s', async (_, body) => {
@@ -1385,7 +1385,7 @@ describe('Person routes', () => {
         expect(payload).toBe('source cannot be null')
       })
 
-      it.each([
+      test.each([
         ['address1 is over 240 characters', { address1: 'A'.repeat(241) }],
         ['city is over 60 characters', { city: 'C'.repeat(61) }],
         ['uprn is over 12 characters', { uprn: '1'.repeat(13) }],
@@ -1414,7 +1414,7 @@ describe('Person routes', () => {
         expect(payload).toBe('')
       })
 
-      it('should return an empty 400 when the landline is over 50 characters', async () => {
+      test('should return an empty 400 when the landline is over 50 characters', async () => {
         // arrange
         const body = await withChanges({ landline: '0'.repeat(51) })
 
@@ -1426,7 +1426,7 @@ describe('Person routes', () => {
         expect(payload).toBe('')
       })
 
-      it.each([
+      test.each([
         ['the landline is over 50 letters', { landline: 'a'.repeat(51) }],
         [
           'the landline is over 50 characters with a letter',
@@ -1444,7 +1444,7 @@ describe('Person routes', () => {
         expect(statusCode).toBe(422)
       })
 
-      it('should return a 422, not a 500, when the landline is over 50 letters and the postcode only fits without its spaces', async () => {
+      test('should return a 422, not a 500, when the landline is over 50 letters and the postcode only fits without its spaces', async () => {
         // arrange
         const before = await current()
         const body = JSON.stringify({
@@ -1460,7 +1460,7 @@ describe('Person routes', () => {
         expect(statusCode).toBe(422)
       })
 
-      it('should return a 500 when the postcode only fits without its spaces', async () => {
+      test('should return a 500 when the postcode only fits without its spaces', async () => {
         // arrange
         const body = await withAddressChanges({ postalCode: 'AAAA AAAA' })
 
@@ -1471,7 +1471,7 @@ describe('Person routes', () => {
         expect(statusCode).toBe(500)
       })
 
-      it.each([
+      test.each([
         ['firstName is missing', { firstName: undefined }],
         ['the landline has under 5 digits', { landline: '0123' }],
         ['otherTitle is over 100 characters', { otherTitle: 'A'.repeat(101) }],

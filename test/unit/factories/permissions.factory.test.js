@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, test } from 'vitest'
 import {
   KNOWN_FUNCTIONS,
   KNOWN_INTERNAL_FUNCTIONS,
@@ -9,7 +9,7 @@ import { loadSchema } from '../../../src/utils/validatePayload.js'
 
 describe('permissions.factory', () => {
   describe('retrieveAuthorisationByFunction', () => {
-    it('returns a boolean for each requested function, keyed in request order', () => {
+    test('returns a boolean for each requested function, keyed in request order', () => {
       const functions = ['viewLand', 'amendBusinessDetails', 'viewEntitlements']
       const data = retrieveAuthorisationByFunction(5583781, functions)
 
@@ -19,7 +19,7 @@ describe('permissions.factory', () => {
       }
     })
 
-    it('is deterministic for the same orgId and functions', () => {
+    test('is deterministic for the same orgId and functions', () => {
       const functions = ['viewLand', 'amendEntitlements']
       const first = retrieveAuthorisationByFunction(5849659, functions)
       const second = retrieveAuthorisationByFunction(5849659, functions)
@@ -27,7 +27,7 @@ describe('permissions.factory', () => {
       expect(second).toEqual(first)
     })
 
-    it('gives each function a stable flag regardless of request order or accompanying functions', () => {
+    test('gives each function a stable flag regardless of request order or accompanying functions', () => {
       const alone = retrieveAuthorisationByFunction(5583781, ['viewLand'])
       const reordered = retrieveAuthorisationByFunction(5583781, [
         'amendEntitlements',
@@ -38,7 +38,7 @@ describe('permissions.factory', () => {
       expect(reordered.viewLand).toBe(alone.viewLand)
     })
 
-    it('produces a different spread of permissions for different organisations', () => {
+    test('produces a different spread of permissions for different organisations', () => {
       const functions = [
         'viewLand',
         'amendBusinessDetails',
@@ -57,18 +57,18 @@ describe('permissions.factory', () => {
       expect(second).not.toEqual(first)
     })
 
-    it('returns an empty object when no functions are requested', () => {
+    test('returns an empty object when no functions are requested', () => {
       expect(retrieveAuthorisationByFunction(5583781, [])).toEqual({})
     })
 
-    it('echoes back unrecognised function names as false, like the upstream', () => {
+    test('echoes back unrecognised function names as false, like the upstream', () => {
       const data = retrieveAuthorisationByFunction(5583781, [
         'notARealFunction'
       ])
       expect(data).toEqual({ notARealFunction: false })
     })
 
-    it('recognises every function documented in the OAS response schema', async () => {
+    test('recognises every function documented in the OAS response schema', async () => {
       const schema = await loadSchema(
         'routes/kits-v1/permissions-schema.oas.yml'
       )
@@ -83,7 +83,7 @@ describe('permissions.factory', () => {
   describe('retrieveInternalAuthorisationByFunction', () => {
     const email = 'testuser01@defra.gov.uk'
 
-    it('returns a boolean for each requested function, keyed in request order', () => {
+    test('returns a boolean for each requested function, keyed in request order', () => {
       const functions = ['viewLand', 'caseManagement', 'createNewCustomer']
       const data = retrieveInternalAuthorisationByFunction(email, functions)
 
@@ -93,7 +93,7 @@ describe('permissions.factory', () => {
       }
     })
 
-    it('is deterministic for the same email and functions', () => {
+    test('is deterministic for the same email and functions', () => {
       const functions = ['viewLand', 'amendEntitlements']
       const first = retrieveInternalAuthorisationByFunction(email, functions)
       const second = retrieveInternalAuthorisationByFunction(email, functions)
@@ -101,7 +101,7 @@ describe('permissions.factory', () => {
       expect(second).toEqual(first)
     })
 
-    it('gives each function a stable flag regardless of request order or accompanying functions', () => {
+    test('gives each function a stable flag regardless of request order or accompanying functions', () => {
       const alone = retrieveInternalAuthorisationByFunction(email, ['viewLand'])
       const reordered = retrieveInternalAuthorisationByFunction(email, [
         'amendEntitlements',
@@ -112,7 +112,7 @@ describe('permissions.factory', () => {
       expect(reordered.viewLand).toBe(alone.viewLand)
     })
 
-    it('produces a different spread of permissions for different internal users', () => {
+    test('produces a different spread of permissions for different internal users', () => {
       const first = retrieveInternalAuthorisationByFunction(
         email,
         KNOWN_INTERNAL_FUNCTIONS
@@ -125,18 +125,18 @@ describe('permissions.factory', () => {
       expect(second).not.toEqual(first)
     })
 
-    it('returns an empty object when no functions are requested', () => {
+    test('returns an empty object when no functions are requested', () => {
       expect(retrieveInternalAuthorisationByFunction(email, [])).toEqual({})
     })
 
-    it('echoes back unrecognised function names as false, like the upstream', () => {
+    test('echoes back unrecognised function names as false, like the upstream', () => {
       const data = retrieveInternalAuthorisationByFunction(email, [
         'notARealFunction'
       ])
       expect(data).toEqual({ notARealFunction: false })
     })
 
-    it('recognises every function documented in the OAS response schema', async () => {
+    test('recognises every function documented in the OAS response schema', async () => {
       const schema = await loadSchema(
         'routes/kits-v1/internal-user-schema.oas.yml'
       )

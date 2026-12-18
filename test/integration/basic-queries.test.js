@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it, test } from 'vitest'
+import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 
 describe('Basic queries for faked routes', () => {
   let mockServer
@@ -17,7 +17,7 @@ describe('Basic queries for faked routes', () => {
   })
 
   describe('Health route', () => {
-    it('Should respond successfully for /health, with the service version', async () => {
+    test('Should respond successfully for /health, with the service version', async () => {
       // act
       const response = await mockServer.inject({
         method: 'GET',

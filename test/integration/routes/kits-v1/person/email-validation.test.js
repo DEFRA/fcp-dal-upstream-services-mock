@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import Hapi from '@hapi/hapi'
 import { personIdToDigitalContactPartyId } from '../../../../../src/factories/id-lookups.js'
 import { emulateUpstreamErrors } from '../../../../../src/common/helpers/fail-action.js'
@@ -37,7 +37,7 @@ afterAll(async () => {
 })
 
 describe('POST /external-auth/email-validation', () => {
-  it('returns 200 when saving a new record', async () => {
+  test('returns 200 when saving a new record', async () => {
     const { statusCode } = await server.inject({
       method: 'POST',
       url: saveUrl,
@@ -46,7 +46,7 @@ describe('POST /external-auth/email-validation', () => {
     expect(statusCode).toBe(200)
   })
 
-  it('returns 200 when no customer exists for the customerReference', async () => {
+  test('returns 200 when no customer exists for the customerReference', async () => {
     const { statusCode } = await server.inject({
       method: 'POST',
       url: saveUrl,
@@ -55,7 +55,7 @@ describe('POST /external-auth/email-validation', () => {
     expect(statusCode).toBe(200)
   })
 
-  it('returns 200 when no digital contact exists for the partyDigitalContactId', async () => {
+  test('returns 200 when no digital contact exists for the partyDigitalContactId', async () => {
     const { statusCode } = await server.inject({
       method: 'POST',
       url: saveUrl,
@@ -67,7 +67,7 @@ describe('POST /external-auth/email-validation', () => {
     expect(statusCode).toBe(200)
   })
 
-  it('returns 200 when the email does not match that of the partyDigitalContactId', async () => {
+  test('returns 200 when the email does not match that of the partyDigitalContactId', async () => {
     // person 11111222 owns this digital contact, with a different email address
     const partyDigitalContactId = personIdToDigitalContactPartyId['11111222']
     expect(retrievePerson('11111222').email).not.toBe('mismatched@example.com')
@@ -84,7 +84,7 @@ describe('POST /external-auth/email-validation', () => {
     expect(statusCode).toBe(200)
   })
 
-  it('returns 200 when replacing an existing record for the same CRN', async () => {
+  test('returns 200 when replacing an existing record for the same CRN', async () => {
     const payload = validPayload({ customerReference: '9333333300' })
     await server.inject({ method: 'POST', url: saveUrl, payload })
 
@@ -96,7 +96,7 @@ describe('POST /external-auth/email-validation', () => {
     expect(statusCode).toBe(200)
   })
 
-  it('returns 500 with a jersey error body when customerReference is missing', async () => {
+  test('returns 500 with a jersey error body when customerReference is missing', async () => {
     const { customerReference, ...payload } = validPayload({
       email: 'no-crn@example.com'
     })
@@ -115,7 +115,7 @@ describe('POST /external-auth/email-validation', () => {
     })
   })
 
-  it.each(['partyDigitalContactId', 'email'])(
+  test.each(['partyDigitalContactId', 'email'])(
     'returns 500 with an unhandled error body when %s is missing',
     async (field) => {
       const { [field]: _omitted, ...payload } = validPayload({
@@ -137,7 +137,7 @@ describe('POST /external-auth/email-validation', () => {
     }
   )
 
-  it('returns 200 when linkSentDate is missing', async () => {
+  test('returns 200 when linkSentDate is missing', async () => {
     const { linkSentDate, ...payload } = validPayload({
       customerReference: '9717171700'
     })
@@ -150,7 +150,7 @@ describe('POST /external-auth/email-validation', () => {
     expect(statusCode).toBe(200)
   })
 
-  it('returns 200 when the email is already saved for a different CRN', async () => {
+  test('returns 200 when the email is already saved for a different CRN', async () => {
     const payload = validPayload({
       customerReference: '9444444400',
       email: 'taken@example.com'
@@ -167,7 +167,7 @@ describe('POST /external-auth/email-validation', () => {
 })
 
 describe('POST /external-auth/email-validation/validate-email', () => {
-  it('returns 404 when no record matches the partyDigitalContactId and email', async () => {
+  test('returns 404 when no record matches the partyDigitalContactId and email', async () => {
     const { statusCode, result } = await server.inject({
       method: 'POST',
       url: validateUrl,
@@ -177,7 +177,7 @@ describe('POST /external-auth/email-validation/validate-email', () => {
     expect(result).toEqual(notFoundBody)
   })
 
-  it('returns 404 when the partyDigitalContactId does not match the saved record', async () => {
+  test('returns 404 when the partyDigitalContactId does not match the saved record', async () => {
     const payload = validPayload({ customerReference: '9414141400' })
     await server.inject({ method: 'POST', url: saveUrl, payload })
 
@@ -190,7 +190,7 @@ describe('POST /external-auth/email-validation/validate-email', () => {
     expect(result).toEqual(notFoundBody)
   })
 
-  it('ignores customerReference when matching, validating the saved record', async () => {
+  test('ignores customerReference when matching, validating the saved record', async () => {
     // person 11111131 owns the record; the request names a different CRN
     const payload = validPayload({ customerReference: '9111113100' })
     await server.inject({ method: 'POST', url: saveUrl, payload })
@@ -210,7 +210,7 @@ describe('POST /external-auth/email-validation/validate-email', () => {
     expect(second.statusCode).toBe(404)
   })
 
-  it('returns 200 when the record matches and the link has not expired', async () => {
+  test('returns 200 when the record matches and the link has not expired', async () => {
     const payload = validPayload({ customerReference: '9777777700' })
     await server.inject({ method: 'POST', url: saveUrl, payload })
 
@@ -222,7 +222,7 @@ describe('POST /external-auth/email-validation/validate-email', () => {
     expect(statusCode).toBe(200)
   })
 
-  it('marks the person email as validated when validation record has not expired', async () => {
+  test('marks the person email as validated when validation record has not expired', async () => {
     // person 11111121 has a static emailValidated: false
     const payload = validPayload({ customerReference: '9111112100' })
     await server.inject({ method: 'POST', url: saveUrl, payload })
@@ -237,7 +237,7 @@ describe('POST /external-auth/email-validation/validate-email', () => {
     expect(retrievePerson('11111121').emailValidated).toBe(true)
   })
 
-  it('updates the person email address to the validated email when it differs', async () => {
+  test('updates the person email address to the validated email when it differs', async () => {
     const payload = validPayload({
       customerReference: '9111112200',
       email: 'new-address@example.com'
@@ -255,7 +255,7 @@ describe('POST /external-auth/email-validation/validate-email', () => {
     expect(retrievePerson('11111122').emailValidated).toBe(true)
   })
 
-  it('deletes the record once validated, so it cannot be validated again', async () => {
+  test('deletes the record once validated, so it cannot be validated again', async () => {
     const payload = validPayload({ customerReference: '9010101000' })
     await server.inject({ method: 'POST', url: saveUrl, payload })
 
@@ -274,7 +274,7 @@ describe('POST /external-auth/email-validation/validate-email', () => {
     expect(second.statusCode).toBe(404)
   })
 
-  it('returns 401 when the link has expired', async () => {
+  test('returns 401 when the link has expired', async () => {
     const payload = validPayload({
       customerReference: '9888888800',
       linkSentDate: new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString()
@@ -289,7 +289,7 @@ describe('POST /external-auth/email-validation/validate-email', () => {
     expect(statusCode).toBe(401)
   })
 
-  it('returns 404 when the email does not match the saved record', async () => {
+  test('returns 404 when the email does not match the saved record', async () => {
     const payload = validPayload({ customerReference: '9999999900' })
     await server.inject({ method: 'POST', url: saveUrl, payload })
 

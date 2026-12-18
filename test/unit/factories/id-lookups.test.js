@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, test } from 'vitest'
 import {
   crnToPersonId,
   orgIdLookup,
@@ -26,7 +26,7 @@ describe('id-lookups', () => {
     const dalCrns = crns.filter(([personId]) => !(personId in sfdPersonLookup))
 
     // 9000000000+ is the range of CRNs that are valid for FCP testing.
-    it.each(crns)(
+    test.each(crns)(
       'person %s has a 10-digit CRN of at least 9000000000',
       (_personId, crn) => {
         expect(crn).toEqual(expect.stringMatching(/^\d{10}$/))
@@ -34,7 +34,7 @@ describe('id-lookups', () => {
       }
     )
 
-    it.each(sfdCrns)(
+    test.each(sfdCrns)(
       'SFD person %s has a CRN in the SFD range',
       (_personId, crn) => {
         expect(Number(crn)).toBeGreaterThanOrEqual(SFD_MIN_CRN)
@@ -42,7 +42,7 @@ describe('id-lookups', () => {
       }
     )
 
-    it.each(dalCrns)(
+    test.each(dalCrns)(
       'non-SFD person %s has a CRN outside the SFD range',
       (_personId, crn) => {
         expect(Number(crn) >= SFD_MIN_CRN && Number(crn) <= SFD_MAX_CRN).toBe(
@@ -51,7 +51,7 @@ describe('id-lookups', () => {
       }
     )
 
-    it('has no duplicate CRNs', () => {
+    test('has no duplicate CRNs', () => {
       // a duplicate would silently overwrite an earlier person in crnToPersonId
       expect(Object.keys(crnToPersonId)).toHaveLength(crns.length)
     })
@@ -65,14 +65,14 @@ describe('id-lookups', () => {
     const sfdSbis = sbis.filter(([orgId]) => orgId in sfdBusinessLookup)
     const dalSbis = sbis.filter(([orgId]) => !(orgId in sfdBusinessLookup))
 
-    it.each(sbis)(
+    test.each(sbis)(
       'org %s has a 9-digit SBI in the 8xxxxxxxx range',
       (_orgId, sbi) => {
         expect(String(sbi)).toEqual(expect.stringMatching(/^8\d{8}$/))
       }
     )
 
-    it.each(sfdSbis)(
+    test.each(sfdSbis)(
       'SFD org %s has an SBI in the SFD range',
       (_orgId, sbi) => {
         expect(sbi).toBeGreaterThanOrEqual(SFD_MIN_SBI)
@@ -80,14 +80,14 @@ describe('id-lookups', () => {
       }
     )
 
-    it.each(dalSbis)(
+    test.each(dalSbis)(
       'non-SFD org %s has an SBI outside the SFD range',
       (_orgId, sbi) => {
         expect(sbi >= SFD_MIN_SBI && sbi <= SFD_MAX_SBI).toBe(false)
       }
     )
 
-    it('has no duplicate SBIs', () => {
+    test('has no duplicate SBIs', () => {
       // a duplicate would silently overwrite an earlier org in sbiToOrgId
       expect(Object.keys(sbiToOrgId)).toHaveLength(sbis.length)
     })

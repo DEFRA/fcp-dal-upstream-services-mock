@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { beforeAll, describe, expect, vi, test } from 'vitest'
 import Hapi from '@hapi/hapi'
 import {
   internalUser,
@@ -22,24 +22,24 @@ const people = [
 ]
 
 describe('internal-user route - matchingPersonIds', () => {
-  it('returns the ids of people with a matching email', () => {
+  test('returns the ids of people with a matching email', () => {
     expect(matchingPersonIds(people, 'one@example.com')).toEqual([1])
   })
 
-  it('matches case-insensitively, like the upstream', () => {
+  test('matches case-insensitively, like the upstream', () => {
     expect(matchingPersonIds(people, 'ONE@EXAMPLE.COM')).toEqual([1])
   })
 
-  it('returns every id when more than one person shares the email', () => {
+  test('returns every id when more than one person shares the email', () => {
     expect(matchingPersonIds(people, 'two@example.com')).toEqual([2, 3])
   })
 
-  it('returns no ids when nobody matches, ignoring people without an email', () => {
+  test('returns no ids when nobody matches, ignoring people without an email', () => {
     expect(matchingPersonIds(people, 'nobody@example.com')).toEqual([])
     expect(matchingPersonIds(people, '')).toEqual([])
   })
 
-  it('ignores people whose email is not validated, like /person/{email}/validateEmail', () => {
+  test('ignores people whose email is not validated, like /person/{email}/validateEmail', () => {
     expect(matchingPersonIds(people, 'unvalidated@example.com')).toEqual([])
   })
 })
@@ -52,7 +52,7 @@ describe('internal-user route - POST /authorisation/user with a duplicated email
     await server.initialize()
   })
 
-  it('returns 422 when more than one person has the email, like the upstream documents', async () => {
+  test('returns 422 when more than one person has the email, like the upstream documents', async () => {
     const response = await server.inject({
       method: 'POST',
       url: '/authorisation/user',

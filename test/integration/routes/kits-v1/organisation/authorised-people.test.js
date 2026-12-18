@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, test } from 'vitest'
 import Hapi from '@hapi/hapi'
 import { emulateUpstreamErrors } from '../../../../../src/common/helpers/fail-action.js'
 import { organisation } from '../../../../../src/routes/kits-v1/organisation.js'
@@ -13,7 +13,7 @@ describe('GET /authorisation/organisation/{organisationId}', () => {
     await server.initialize()
   })
 
-  it('should list the people authorised on an organisation', async () => {
+  test('should list the people authorised on an organisation', async () => {
     // arrange
     const organisationId = '8600001'
 
@@ -39,7 +39,7 @@ describe('GET /authorisation/organisation/{organisationId}', () => {
     ])
   })
 
-  it('should ignore leading zeros on the organisationId', async () => {
+  test('should ignore leading zeros on the organisationId', async () => {
     // arrange
     const organisationId = '8600001'
     const plain = await server.inject({
@@ -58,7 +58,7 @@ describe('GET /authorisation/organisation/{organisationId}', () => {
     expect(padded.payload).toEqual(plain.payload)
   })
 
-  it.each([
+  test.each([
     ['an unknown organisationId', '9999999'],
     ['zero', '0'],
     ['the largest 20 digit value', '99999999999999999999']
@@ -77,7 +77,7 @@ describe('GET /authorisation/organisation/{organisationId}', () => {
     })
   })
 
-  it.each([
+  test.each([
     ['letters', 'abc'],
     ['a negative number', '-1'],
     ['a decimal', '1.5'],

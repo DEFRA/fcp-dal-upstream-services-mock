@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, test } from 'vitest'
 import Hapi from '@hapi/hapi'
 import { emulateUpstreamErrors } from '../../../../../src/common/helpers/fail-action.js'
 import { organisation } from '../../../../../src/routes/kits-v1/organisation.js'
@@ -38,7 +38,7 @@ describe('POST /organisation/create/{personId}', () => {
     await server.initialize()
   })
 
-  it('should create and return the organisation', async () => {
+  test('should create and return the organisation', async () => {
     // arrange / act
     const { statusCode, payload } = await create(body)
 
@@ -60,7 +60,7 @@ describe('POST /organisation/create/{personId}', () => {
     expect(_data.businessReference).toMatch(/^\d{10}$/)
   })
 
-  it.each([
+  test.each([
     ['no tax registration number', { taxRegistrationNumber: undefined }, {}],
     [
       'no legal status, stored as null',
@@ -92,7 +92,7 @@ describe('POST /organisation/create/{personId}', () => {
     expect(JSON.parse(payload)._data).toMatchObject(expected)
   })
 
-  it.each([
+  test.each([
     [400, 'an id', { id: 1 }],
     [400, 'no name', { name: undefined }],
     [400, 'an empty name', { name: '' }],
@@ -120,7 +120,7 @@ describe('POST /organisation/create/{personId}', () => {
     expect(statusCode).toBe(code)
   })
 
-  it.each([
+  test.each([
     [500, 'an empty body', ''],
     [500, 'an empty object', '{}'],
     [400, 'an array', '[]'],
@@ -134,7 +134,7 @@ describe('POST /organisation/create/{personId}', () => {
     expect(statusCode).toBe(code)
   })
 
-  it.each([
+  test.each([
     [403, 'a non-numeric id', 'abc'],
     [403, 'a negative id', '-1'],
     [403, 'a decimal id', '1.5'],

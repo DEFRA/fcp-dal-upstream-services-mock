@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, test } from 'vitest'
 import Hapi from '@hapi/hapi'
 import { organisation } from '../../../../../src/routes/kits-v1/organisation.js'
 
@@ -11,7 +11,7 @@ describe('Organisation Lock/Unlock', () => {
   })
 
   describe('Lock', () => {
-    it('should lock an organisation successfully', async () => {
+    test('should lock an organisation successfully', async () => {
       const organisationId = 100000000 // sfd-id-check: allow - organisation ID
       const { statusCode } = await server.inject({
         method: 'POST',
@@ -24,7 +24,7 @@ describe('Organisation Lock/Unlock', () => {
       expect(statusCode).toBe(204)
     })
 
-    it('should return server error when organisation does not exist', async () => {
+    test('should return server error when organisation does not exist', async () => {
       const organisationId = 999999999 // sfd-id-check: allow - organisation ID
       const { statusCode } = await server.inject({
         method: 'POST',
@@ -37,7 +37,7 @@ describe('Organisation Lock/Unlock', () => {
       expect(statusCode).toBe(500)
     })
 
-    it('should return bad request when payload is invalid', async () => {
+    test('should return bad request when payload is invalid', async () => {
       const organisationId = 100000000 // sfd-id-check: allow - organisation ID
       const { statusCode } = await server.inject({
         method: 'POST',
@@ -52,7 +52,7 @@ describe('Organisation Lock/Unlock', () => {
   })
 
   describe('Unlock', () => {
-    it('should lock an organisation successfully', async () => {
+    test('should lock an organisation successfully', async () => {
       const organisationId = 100000000 // sfd-id-check: allow - organisation ID
       const { statusCode } = await server.inject({
         method: 'POST',
@@ -65,7 +65,7 @@ describe('Organisation Lock/Unlock', () => {
       expect(statusCode).toBe(204)
     })
 
-    it('should return server error when organisation does not exist', async () => {
+    test('should return server error when organisation does not exist', async () => {
       const organisationId = 999999999 // sfd-id-check: allow - organisation ID
       const { statusCode } = await server.inject({
         method: 'POST',
@@ -78,7 +78,7 @@ describe('Organisation Lock/Unlock', () => {
       expect(statusCode).toBe(500)
     })
 
-    it('should return bad request when payload is invalid', async () => {
+    test('should return bad request when payload is invalid', async () => {
       const organisationId = 100000000 // sfd-id-check: allow - organisation ID
       const { statusCode } = await server.inject({
         method: 'POST',

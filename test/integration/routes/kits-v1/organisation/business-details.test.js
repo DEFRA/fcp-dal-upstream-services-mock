@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, test } from 'vitest'
 import Hapi from '@hapi/hapi'
 import { emulateUpstreamErrors } from '../../../../../src/common/helpers/fail-action.js'
 import { orgIdLookup } from '../../../../../src/factories/id-lookups.js'
@@ -35,7 +35,7 @@ describe('PUT /organisation/{organisationId}/business-details', () => {
   })
   beforeEach(() => put(original))
 
-  it('should accept an organisation as returned by GET, with no response body', async () => {
+  test('should accept an organisation as returned by GET, with no response body', async () => {
     // arrange
     const before = await get()
 
@@ -48,7 +48,7 @@ describe('PUT /organisation/{organisationId}/business-details', () => {
     expect(await get()).toEqual(before)
   })
 
-  it('should accept every organisation in the mock, other than deliberately invalid ones', async () => {
+  test('should accept every organisation in the mock, other than deliberately invalid ones', async () => {
     // arrange
     const rejected = []
     // the sfd business-details orgs include over-long and malformed values
@@ -65,7 +65,7 @@ describe('PUT /organisation/{organisationId}/business-details', () => {
     expect(rejected).toEqual([])
   })
 
-  it('should ignore fields that cannot be updated', async () => {
+  test('should ignore fields that cannot be updated', async () => {
     // arrange
     const body = { ...original, id: 1, sbi: 2, unknown: 'x', name: 'New' }
 
@@ -83,7 +83,7 @@ describe('PUT /organisation/{organisationId}/business-details', () => {
     expect(after).not.toHaveProperty('unknown')
   })
 
-  it('should clear fields left out of the body', async () => {
+  test('should clear fields left out of the body', async () => {
     // arrange
     const { email, ...body } = original
     const { address1, city, ...address } = original.address
@@ -101,7 +101,7 @@ describe('PUT /organisation/{organisationId}/business-details', () => {
     })
   })
 
-  it('should clear an address given as null', async () => {
+  test('should clear an address given as null', async () => {
     // arrange / act
     await put({ ...original, correspondenceAddress: null })
 
@@ -109,7 +109,7 @@ describe('PUT /organisation/{organisationId}/business-details', () => {
     expect((await get()).correspondenceAddress).toBeNull()
   })
 
-  it('should reset emailValidated when the email changes', async () => {
+  test('should reset emailValidated when the email changes', async () => {
     // arrange
     const body = { ...original, email: 'a@example.com', emailValidated: true }
 
@@ -123,7 +123,7 @@ describe('PUT /organisation/{organisationId}/business-details', () => {
     })
   })
 
-  it('should store a numeric name as a string', async () => {
+  test('should store a numeric name as a string', async () => {
     // arrange / act
     const { statusCode } = await put({ ...original, name: 123 })
 
@@ -132,7 +132,7 @@ describe('PUT /organisation/{organisationId}/business-details', () => {
     expect((await get()).name).toBe('123')
   })
 
-  it.each([
+  test.each([
     ['a tax registration number', { taxRegistrationNumber: '123456789' }], // sfd-id-check: allow - tax registration number
     ['a 160 character name', { name: 'x'.repeat(160) }],
     ['a mobile but no landline', { landline: null, mobile: '07111222333' }]
@@ -145,7 +145,7 @@ describe('PUT /organisation/{organisationId}/business-details', () => {
     expect(await get()).toMatchObject(changes)
   })
 
-  it('should store an empty tax registration number as null', async () => {
+  test('should store an empty tax registration number as null', async () => {
     // arrange / act
     await put({ ...original, taxRegistrationNumber: '' })
 
@@ -153,7 +153,7 @@ describe('PUT /organisation/{organisationId}/business-details', () => {
     expect((await get()).taxRegistrationNumber).toBeNull()
   })
 
-  it.each([
+  test.each([
     [400, 'no name', { name: undefined }],
     [400, 'an empty name', { name: '' }],
     [400, 'no phone number', { landline: null, mobile: null }],
@@ -182,7 +182,7 @@ describe('PUT /organisation/{organisationId}/business-details', () => {
     expect(await get()).toEqual(before)
   })
 
-  it('should accept a body with only some of the fields', async () => {
+  test('should accept a body with only some of the fields', async () => {
     // arrange
     const body = {
       name: 'New',
@@ -203,7 +203,7 @@ describe('PUT /organisation/{organisationId}/business-details', () => {
     })
   })
 
-  it.each([
+  test.each([
     [500, 'an empty body', ''],
     [500, 'an empty object', '{}'],
     [400, 'an empty array', '[]'],
@@ -217,7 +217,7 @@ describe('PUT /organisation/{organisationId}/business-details', () => {
     expect(statusCode).toBe(code)
   })
 
-  it.each([
+  test.each([
     [403, 'a non-numeric id', 'abc'],
     [403, 'a negative id', '-1'],
     [403, 'a decimal id', '1.5'],

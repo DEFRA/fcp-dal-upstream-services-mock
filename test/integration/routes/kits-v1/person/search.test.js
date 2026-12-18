@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, test } from 'vitest'
 import Hapi from '@hapi/hapi'
 import { emulateUpstreamErrors } from '../../../../../src/common/helpers/fail-action.js'
 import {
@@ -45,7 +45,7 @@ describe('POST /person/search', () => {
   })
 
   describe('name search', () => {
-    it.each([['Searchington'], ['searchington'], ['SEA'], ['sea']])(
+    test.each([['Searchington'], ['searchington'], ['SEA'], ['sea']])(
       'should match the start of the surname for %j, ignoring case',
       async (phrase) => {
         // arrange / act
@@ -60,7 +60,7 @@ describe('POST /person/search', () => {
       }
     )
 
-    it.each([
+    test.each([
       ['the middle of the surname', 'arc'],
       ['the first name', 'Searchable'],
       ['the full name', 'Searchable Searchington'],
@@ -77,7 +77,7 @@ describe('POST /person/search', () => {
       expect(result._data.map(({ id }) => id)).not.toContain(personId)
     })
 
-    it.each([['S'], ['Sc']])(
+    test.each([['S'], ['Sc']])(
       'should only match a whole surname for the short phrase %j',
       async (phrase) => {
         // arrange
@@ -96,7 +96,7 @@ describe('POST /person/search', () => {
       }
     )
 
-    it.each([['Searchable'], ['s'], ['SEA']])(
+    test.each([['Searchable'], ['s'], ['SEA']])(
       'should also match the start of the first name to the secondary phrase %j',
       async (secondarySearchPhrase) => {
         // arrange / act
@@ -112,7 +112,7 @@ describe('POST /person/search', () => {
       }
     )
 
-    it.each([['x'], ['arch'], [' '], [true]])(
+    test.each([['x'], ['arch'], [' '], [true]])(
       'should match nobody when the first name does not start with the secondary phrase %j',
       async (secondarySearchPhrase) => {
         // arrange / act
@@ -128,7 +128,7 @@ describe('POST /person/search', () => {
       }
     )
 
-    it.each([[null], ['']])(
+    test.each([[null], ['']])(
       'should ignore the secondary phrase %j',
       async (secondarySearchPhrase) => {
         // arrange / act
@@ -144,7 +144,7 @@ describe('POST /person/search', () => {
     )
   })
 
-  it.each([
+  test.each([
     ['CUSTOMER_REFERENCE', crn],
     ['PERSONAL_IDENTIFIER', personalIdentifier]
   ])(
@@ -162,7 +162,7 @@ describe('POST /person/search', () => {
     }
   )
 
-  it('should sort by full name, comparing characters exactly', async () => {
+  test('should sort by full name, comparing characters exactly', async () => {
     // arrange / act
     const { result } = await byPrefix()
 
@@ -172,7 +172,7 @@ describe('POST /person/search', () => {
     expect(names).toEqual(names.toSorted())
   })
 
-  it('should sort people with the same full name by id', async () => {
+  test('should sort people with the same full name by id', async () => {
     // arrange / act
     const { result } = await search({
       searchFieldType: 'CUSTOMER_NAME',
@@ -187,7 +187,7 @@ describe('POST /person/search', () => {
     expect(ids).toEqual(ids.toSorted((a, b) => a - b))
   })
 
-  it('should return an empty string for a person without an email address', async () => {
+  test('should return an empty string for a person without an email address', async () => {
     // arrange
     const personWithoutEmail = '9610000085'
 
@@ -203,7 +203,7 @@ describe('POST /person/search', () => {
   })
 
   describe('paging', () => {
-    it.each([
+    test.each([
       ['no offset or limit', {}, 0, 20],
       ['a limit of 0', { offset: 0, limit: 0 }, 0, 20],
       ['a null limit', { limit: null }, 0, 20],
@@ -244,7 +244,7 @@ describe('POST /person/search', () => {
       }
     )
 
-    it('should return an empty page past the end, with its number', async () => {
+    test('should return an empty page past the end, with its number', async () => {
       // arrange / act
       const { statusCode, result } = await byPrefix({ offset: 1000, limit: 20 })
 
@@ -254,7 +254,7 @@ describe('POST /person/search', () => {
       expect(result._page.number).toBe(50)
     })
 
-    it.each([
+    test.each([
       ['a negative limit', { limit: -1 }],
       ['a negative page', { offset: -5, limit: 5 }]
     ])('should return a 500 for %s', async (_, paging) => {
@@ -274,7 +274,7 @@ describe('POST /person/search', () => {
     // 2 bytes in utf-8
     const twoByteChar = '\u00e9'
 
-    it.each([
+    test.each([
       ['CUSTOMER_REFERENCE', 32767],
       ['PERSONAL_IDENTIFIER', 32767],
       ['CUSTOMER_POSTCODE', 32767],
@@ -306,7 +306,7 @@ describe('POST /person/search', () => {
       }
     )
 
-    it('should return a 500 for a name search first name phrase over 32766 bytes', async () => {
+    test('should return a 500 for a name search first name phrase over 32766 bytes', async () => {
       // arrange / act
       const accepted = await search({
         searchFieldType: 'CUSTOMER_NAME',
@@ -324,7 +324,7 @@ describe('POST /person/search', () => {
       expect(rejected.statusCode).toBe(500)
     })
 
-    it.each([
+    test.each([
       [
         'a VENDOR_NUMBER phrase',
         {
@@ -356,7 +356,7 @@ describe('POST /person/search', () => {
     })
   })
 
-  it.each([
+  test.each([
     ['lowercase', 'customer_reference'],
     ['mixed case', 'Customer_Reference'],
     ['padded', ' \tCUSTOMER_REFERENCE ']
@@ -372,7 +372,7 @@ describe('POST /person/search', () => {
     expect(result._data.map(({ id }) => id)).toEqual([personId])
   })
 
-  it.each([
+  test.each([
     ['in any case', 'APPLICATION/JSON'],
     ['with parameters', 'application/json ;x=y']
   ])(
@@ -392,7 +392,7 @@ describe('POST /person/search', () => {
     }
   )
 
-  it.each([
+  test.each([
     ['no slash', 'json'],
     ['two slashes', 'a/b/c'],
     ['multipart without a boundary', 'multipart/form-data']
@@ -414,7 +414,7 @@ describe('POST /person/search', () => {
     }
   )
 
-  it.each([
+  test.each([
     ['missing', {}],
     ['text/plain', { 'content-type': 'text/plain' }],
     ['a json variant', { 'content-type': 'application/vnd.api+json' }],
@@ -438,7 +438,7 @@ describe('POST /person/search', () => {
     })
   })
 
-  it.each([
+  test.each([
     ['broken JSON', '{"searchFieldType":'],
     ['an array', '[]'],
     ['a string', '"x"'],
@@ -497,7 +497,7 @@ describe('POST /person/search', () => {
     expect(result).toEqual({ code: 400, message: 'Unable to process JSON' })
   })
 
-  it.each([
+  test.each([
     ['an empty body', ''],
     ['a null body', 'null'],
     ['an empty object', '{}'],
@@ -522,7 +522,7 @@ describe('POST /person/search', () => {
     )
   })
 
-  it.each([
+  test.each([
     [
       'a boolean CRN',
       { searchFieldType: 'CUSTOMER_REFERENCE', primarySearchPhrase: true }
@@ -554,7 +554,7 @@ describe('POST /person/search', () => {
       (id) => retrieveOrganisationCustomers(id).length > 0
     )
 
-    it.each([
+    test.each([
       ['SBI', (org) => org.sbi],
       ['BUSINESS_NAME', (org) => org.name],
       ['BUSINESS_POSTCODE', (org) => org.address.postalCode],
@@ -586,7 +586,7 @@ describe('POST /person/search', () => {
       }
     )
 
-    it.each([
+    test.each([
       ['an 8-character SBI', 'SBI', '85000000'],
       ['a 1-character BUSINESS_NAME', 'BUSINESS_NAME', 'a'],
       ['a 4-character numeric SBI', 'SBI', 1234],
@@ -606,7 +606,7 @@ describe('POST /person/search', () => {
       }
     )
 
-    it.each([
+    test.each([
       ['a 2-character BUSINESS_NAME', 'BUSINESS_NAME', '12'],
       ['a false BUSINESS_POSTCODE', 'BUSINESS_POSTCODE', false],
       ['a 40000-character SBI', 'SBI', 'x'.repeat(40000)]
@@ -621,7 +621,7 @@ describe('POST /person/search', () => {
       expect(statusCode).toBe(200)
     })
 
-    it('should return a 500 for a negative page', async () => {
+    test('should return a 500 for a negative page', async () => {
       // arrange / act
       const { statusCode } = await search({
         searchFieldType: 'SBI',
@@ -635,7 +635,7 @@ describe('POST /person/search', () => {
     })
   })
 
-  it.each([
+  test.each([
     ['a negative number', -123456789012],
     ['a small decimal', 1.23456789],
     ['a boolean postcode', false]
@@ -655,7 +655,7 @@ describe('POST /person/search', () => {
   })
 
   // upstream measures a number phrase as it is written, not as its value would be written
-  it.each([
+  test.each([
     ['100000000.0', 200],
     ['0.00000001', 200],
     ['1e+20', 400],

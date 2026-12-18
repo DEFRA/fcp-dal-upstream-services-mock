@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import Hapi from '@hapi/hapi'
 import { bank } from '../../../../src/routes/kits-v1/bank.js'
 
@@ -47,7 +47,7 @@ afterAll(async () => {
 
 describe('POST /bank-change-service/v1/submit', () => {
   describe('success scenarios', () => {
-    it('returns 200 with an empty body for a fully populated valid request', async () => {
+    test('returns 200 with an empty body for a fully populated valid request', async () => {
       const { result, statusCode } = await server.inject({
         method: 'POST',
         url,
@@ -57,7 +57,7 @@ describe('POST /bank-change-service/v1/submit', () => {
       expect(result).toEqual({})
     })
 
-    it('returns 200 for a UK account without an explicit sortCode (now optional)', async () => {
+    test('returns 200 for a UK account without an explicit sortCode (now optional)', async () => {
       const payload = validPayload()
       delete payload.account.bank.sortCode
       const { statusCode } = await server.inject({
@@ -68,7 +68,7 @@ describe('POST /bank-change-service/v1/submit', () => {
       expect(statusCode).toBe(200)
     })
 
-    it('returns 200 for an EU account with both number and IBAN', async () => {
+    test('returns 200 for an EU account with both number and IBAN', async () => {
       const payload = validPayload()
       payload.account = {
         accountType: 'EU',
@@ -89,7 +89,7 @@ describe('POST /bank-change-service/v1/submit', () => {
       expect(statusCode).toBe(200)
     })
 
-    it('returns 200 with building society roll number', async () => {
+    test('returns 200 with building society roll number', async () => {
       const payload = validPayload()
       payload.account.buildingSocietyRollNumber = '23123414'
       const { statusCode } = await server.inject({
@@ -100,7 +100,7 @@ describe('POST /bank-change-service/v1/submit', () => {
       expect(statusCode).toBe(200)
     })
 
-    it('accepts non-string field values, mirroring upstream', async () => {
+    test('accepts non-string field values, mirroring upstream', async () => {
       const payload = validPayload()
       payload.account.number = 11111100
       payload.account.buildingSocietyRollNumber = 12345
@@ -114,7 +114,7 @@ describe('POST /bank-change-service/v1/submit', () => {
   })
 
   describe('error scenarios', () => {
-    it('returns 400 with code 20 when the request body is missing', async () => {
+    test('returns 400 with code 20 when the request body is missing', async () => {
       const { result, statusCode } = await server.inject({
         method: 'POST',
         url
@@ -125,7 +125,7 @@ describe('POST /bank-change-service/v1/submit', () => {
       })
     })
 
-    it('returns 400 with code 20 when all top-level required fields are missing', async () => {
+    test('returns 400 with code 20 when all top-level required fields are missing', async () => {
       const { result, statusCode } = await server.inject({
         method: 'POST',
         url,
@@ -143,7 +143,7 @@ describe('POST /bank-change-service/v1/submit', () => {
       })
     })
 
-    it('returns 400 listing missing account fields when account is empty', async () => {
+    test('returns 400 listing missing account fields when account is empty', async () => {
       const payload = validPayload()
       payload.account = {}
       const { result, statusCode } = await server.inject({
@@ -163,7 +163,7 @@ describe('POST /bank-change-service/v1/submit', () => {
       })
     })
 
-    it.each([
+    test.each([
       {
         name: 'bank.name is missing',
         mutate: (p) => {
@@ -251,7 +251,7 @@ describe('POST /bank-change-service/v1/submit', () => {
 })
 
 describe('GET /bank-change-service/v1/locked-status/{organisationId}/{personId}', () => {
-  it('returns locked:false for an org/person pair that has no recent failures', async () => {
+  test('returns locked:false for an org/person pair that has no recent failures', async () => {
     const { result, statusCode } = await server.inject({
       method: 'GET',
       url: '/bank-change-service/v1/locked-status/111111111/11111111' // sfd-id-check: allow - organisation ID
@@ -260,7 +260,7 @@ describe('GET /bank-change-service/v1/locked-status/{organisationId}/{personId}'
     expect(result).toEqual({ locked: false })
   })
 
-  it('returns locked:true', async () => {
+  test('returns locked:true', async () => {
     const { result, statusCode } = await server.inject({
       method: 'GET',
       url: '/bank-change-service/v1/locked-status/111111111/11111119' // sfd-id-check: allow - organisation ID
@@ -271,7 +271,7 @@ describe('GET /bank-change-service/v1/locked-status/{organisationId}/{personId}'
 })
 
 describe('GET /bank-change-service/v1/account-status/{organisationId}', () => {
-  it('returns editable:true for an organisation with no overrides', async () => {
+  test('returns editable:true for an organisation with no overrides', async () => {
     const { result, statusCode } = await server.inject({
       method: 'GET',
       url: '/bank-change-service/v1/account-status/111111111' // sfd-id-check: allow - organisation ID
@@ -285,7 +285,7 @@ describe('GET /bank-change-service/v1/account-status/{organisationId}', () => {
     })
   })
 
-  it('returns editable:false when the org was recently submitted', async () => {
+  test('returns editable:false when the org was recently submitted', async () => {
     const { result, statusCode } = await server.inject({
       method: 'GET',
       url: '/bank-change-service/v1/account-status/222222222' // sfd-id-check: allow - organisation ID
@@ -299,7 +299,7 @@ describe('GET /bank-change-service/v1/account-status/{organisationId}', () => {
     })
   })
 
-  it('returns editable:false when the org is new', async () => {
+  test('returns editable:false when the org is new', async () => {
     const { result, statusCode } = await server.inject({
       method: 'GET',
       url: '/bank-change-service/v1/account-status/333333333' // sfd-id-check: allow - organisation ID
@@ -313,7 +313,7 @@ describe('GET /bank-change-service/v1/account-status/{organisationId}', () => {
     })
   })
 
-  it('returns editable:true when only updatedRecently is set', async () => {
+  test('returns editable:true when only updatedRecently is set', async () => {
     const { result, statusCode } = await server.inject({
       method: 'GET',
       url: '/bank-change-service/v1/account-status/9000001'
@@ -329,7 +329,7 @@ describe('GET /bank-change-service/v1/account-status/{organisationId}', () => {
 })
 
 describe('GET /bank-change-service/v1/existing-accounts/{frn}', () => {
-  it('returns the accounts held in DAX for a known FRN', async () => {
+  test('returns the accounts held in DAX for a known FRN', async () => {
     const { result, statusCode } = await server.inject({
       method: 'GET',
       url: '/bank-change-service/v1/existing-accounts/2222222222' // sfd-id-check: allow - FRN
@@ -343,7 +343,7 @@ describe('GET /bank-change-service/v1/existing-accounts/{frn}', () => {
     })
   })
 
-  it('returns an empty accounts list for an FRN with no accounts in DAX', async () => {
+  test('returns an empty accounts list for an FRN with no accounts in DAX', async () => {
     const { result, statusCode } = await server.inject({
       method: 'GET',
       url: '/bank-change-service/v1/existing-accounts/9999999999'
@@ -355,7 +355,7 @@ describe('GET /bank-change-service/v1/existing-accounts/{frn}', () => {
 
 describe('POST /bank-change-service/v1/validate', () => {
   describe('success scenarios', () => {
-    it('returns MATCH for the default happy-path payload', async () => {
+    test('returns MATCH for the default happy-path payload', async () => {
       const { result, statusCode } = await server.inject({
         method: 'POST',
         url: validateUrl,
@@ -368,7 +368,7 @@ describe('POST /bank-change-service/v1/validate', () => {
       expect(result.account.bank.sortCode).toBe('111111')
     })
 
-    it.each([
+    test.each([
       ['11111100', 'MATCH'],
       ['22222200', 'PARTIAL_MATCH']
     ])(
@@ -387,7 +387,7 @@ describe('POST /bank-change-service/v1/validate', () => {
       }
     )
 
-    it('normalises a dashed sort code in the echoed response', async () => {
+    test('normalises a dashed sort code in the echoed response', async () => {
       const payload = validValidatePayload()
       payload.account.bank.sortCode = '00-00-00'
       const { result, statusCode } = await server.inject({
@@ -399,7 +399,7 @@ describe('POST /bank-change-service/v1/validate', () => {
       expect(result.account.bank.sortCode).toBe('000000')
     })
 
-    it('echoes iban and swiftCode in the success response when supplied', async () => {
+    test('echoes iban and swiftCode in the success response when supplied', async () => {
       const payload = validValidatePayload()
       payload.account = {
         accountType: 'EU',
@@ -422,7 +422,7 @@ describe('POST /bank-change-service/v1/validate', () => {
   })
 
   describe('failure scenarios', () => {
-    it('returns one of the valid statuses for an unseeded account number', async () => {
+    test('returns one of the valid statuses for an unseeded account number', async () => {
       const payload = validValidatePayload()
       payload.account.number = '99999999'
       const { result, statusCode } = await server.inject({
@@ -434,7 +434,7 @@ describe('POST /bank-change-service/v1/validate', () => {
       expect(['MATCH', 'PARTIAL_MATCH', 'FAILED']).toContain(result.status)
     })
 
-    it('returns FAILED for the FAILED test account number', async () => {
+    test('returns FAILED for the FAILED test account number', async () => {
       const payload = validValidatePayload()
       payload.account.number = '33333300'
       const { result, statusCode } = await server.inject({
@@ -451,7 +451,7 @@ describe('POST /bank-change-service/v1/validate', () => {
   })
 
   describe('validation error scenarios', () => {
-    it('returns 400 with code 20 when a json request has no body', async () => {
+    test('returns 400 with code 20 when a json request has no body', async () => {
       // act
       const { result, statusCode } = await server.inject({
         method: 'POST',
@@ -466,7 +466,7 @@ describe('POST /bank-change-service/v1/validate', () => {
       })
     })
 
-    it.each([
+    test.each([
       ['no body or content-type', {}],
       [
         'a text/plain body',
@@ -500,7 +500,7 @@ describe('POST /bank-change-service/v1/validate', () => {
       }
     )
 
-    it('accepts a json content-type with a charset', async () => {
+    test('accepts a json content-type with a charset', async () => {
       // act
       const { statusCode } = await server.inject({
         method: 'POST',
@@ -513,7 +513,7 @@ describe('POST /bank-change-service/v1/validate', () => {
       expect(statusCode).toBe(200)
     })
 
-    it('returns 400 with code 20 when required top-level fields are missing', async () => {
+    test('returns 400 with code 20 when required top-level fields are missing', async () => {
       const { result, statusCode } = await server.inject({
         method: 'POST',
         url: validateUrl,
@@ -531,7 +531,7 @@ describe('POST /bank-change-service/v1/validate', () => {
       })
     })
 
-    it('returns 400 when the SBI is not found', async () => {
+    test('returns 400 when the SBI is not found', async () => {
       const payload = validValidatePayload()
       payload.sbi = '899999999'
       const { result, statusCode } = await server.inject({
@@ -544,7 +544,7 @@ describe('POST /bank-change-service/v1/validate', () => {
       expect(result.errors[0].description).toMatch(/Organisation not found/)
     })
 
-    it('returns 400 when the account type is unknown', async () => {
+    test('returns 400 when the account type is unknown', async () => {
       const payload = validValidatePayload()
       payload.account.accountType = 'UNKNOWN'
       const { result, statusCode } = await server.inject({
@@ -559,7 +559,7 @@ describe('POST /bank-change-service/v1/validate', () => {
 })
 
 describe('GET /bank-change-service/v1/country-codes', () => {
-  it('returns the country/currency mapping conforming to the schema', async () => {
+  test('returns the country/currency mapping conforming to the schema', async () => {
     const { result, statusCode } = await server.inject({
       method: 'GET',
       url: '/bank-change-service/v1/country-codes'
