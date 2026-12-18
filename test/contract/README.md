@@ -112,6 +112,29 @@ the run and restore it afterwards. The coverage phase also doesn't send `DELETE`
 `schemathesis.toml`): upstream has an undocumented `DELETE` there, which answered 204 for a person with security
 answers.
 
+### Read-only runs
+
+`CONTRACT_READ_ONLY=true` makes a run send nothing that could change data upstream. On top of the operations above
+(so it can't be combined with a `CONTRACT_WRITE_*` variable), it leaves out:
+
+- the bank submission (`POST /bank-change-service/v1/submit`), as KITS accepts some generated submissions (see
+  `schemathesis.toml`)
+- the person update examples sent to `CONTRACT_MISSING_PERSON_ID`
+
+### Running without docker
+
+The KITS internal gateway schemas can also be checked with the `schemathesis` on your `PATH` (install it with
+`pip install 'schemathesis[allure]'`), e.g. from the CDP post-deployment test suite, which can't start containers:
+
+```shell
+export CONTRACT_RUNNER=local
+export CONTRACT_ALLURE_DIR=[ABSOLUTE PATH FOR ALLURE RESULTS] # optional
+test/contract/check-schema.sh reference-data
+```
+
+`CDP_API_KEY` is only needed for the default ephemeral URL. When `KITS_INTERNAL_URL` is set, e.g. to the deployed
+mock's own `/proxy/internal/extapi` route from inside CDP, the key is left out.
+
 > NOTE: Only the KITS `upgrade` service is currently considered for testing, but other environments could also be checked by changing the target and providing the according mTLS details.
 
 > NOTE: The script uses [yq](https://github.com/mikefarah/yq) - ensure you have it installed, as it is not a project-level installation

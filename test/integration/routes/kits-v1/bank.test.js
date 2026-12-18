@@ -450,15 +450,66 @@ describe('POST /bank-change-service/v1/validate', () => {
   })
 
   describe('validation error scenarios', () => {
-    it('returns 400 with code 20 when the request body is missing', async () => {
+    it('returns 400 with code 20 when a json request has no body', async () => {
+      // act
       const { result, statusCode } = await server.inject({
         method: 'POST',
-        url: validateUrl
+        url: validateUrl,
+        headers: { 'content-type': 'application/json' }
       })
+
+      // assert
       expect(statusCode).toBe(400)
       expect(result).toEqual({
         errors: [{ code: 20, description: 'Request body is missing' }]
       })
+    })
+
+    it.each([
+      ['no body or content-type', {}],
+      [
+        'a text/plain body',
+        { headers: { 'content-type': 'text/plain' }, payload: 'x' }
+      ],
+      [
+        'a form body',
+        {
+          headers: { 'content-type': 'application/x-www-form-urlencoded' },
+          payload: 'a=b'
+        }
+      ]
+    ])(
+      'returns 415 for %s, as upstream only accepts json',
+      async (_, request) => {
+        // act
+        const { result, statusCode } = await server.inject({
+          method: 'POST',
+          url: validateUrl,
+          ...request
+        })
+
+        // assert
+        expect(statusCode).toBe(415)
+        expect(result).toEqual({
+          timestamp: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T.*\+00:00$/),
+          status: 415,
+          error: 'Unsupported Media Type',
+          path: '/bank-change-service/v1/validate'
+        })
+      }
+    )
+
+    it('accepts a json content-type with a charset', async () => {
+      // act
+      const { statusCode } = await server.inject({
+        method: 'POST',
+        url: validateUrl,
+        headers: { 'content-type': 'application/json; charset=utf-8' },
+        payload: JSON.stringify(validValidatePayload())
+      })
+
+      // assert
+      expect(statusCode).toBe(200)
     })
 
     it('returns 400 with code 20 when required top-level fields are missing', async () => {

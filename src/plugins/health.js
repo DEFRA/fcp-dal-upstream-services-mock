@@ -1,3 +1,5 @@
+import { config } from '../config.js'
+
 const health = {
   plugin: {
     name: 'health',
@@ -5,7 +7,12 @@ const health = {
       server.route({
         method: 'GET',
         path: '/health',
-        handler: (_request, h) => h.response({ message: 'success' })
+        // the version lets the post-deployment test suite check the deployed release's schemata
+        handler: (_request, h) =>
+          h.response({
+            message: 'success',
+            version: config.get('serviceVersion')
+          })
       })
     }
   }

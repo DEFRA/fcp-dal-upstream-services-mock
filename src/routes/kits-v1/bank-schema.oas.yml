@@ -376,6 +376,21 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DefaultResponse'
+        '415':
+          description: The request body isn't JSON, or there is no body
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  timestamp:
+                    type: string
+                  status:
+                    type: integer
+                  error:
+                    type: string
+                  path:
+                    type: string
         '500':
           description: >
             Upstream incorrectly returns 500 (instead of 400) for invalid payloads

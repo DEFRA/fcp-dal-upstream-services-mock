@@ -53,10 +53,20 @@ usage() {
   echo "      checked when a person is explicitly defined in an environment variable:"
   echo "  CONTRACT_WRITE_CRN - CRN whose security answers are overwritten with the request example's"
   echo
+  echo "NOTE: CONTRACT_READ_ONLY=true sends nothing that could change data upstream: on top of the"
+  echo "      operations above (so no CONTRACT_WRITE_* variable may be set), it leaves out the bank"
+  echo "      submission and the person update examples sent to CONTRACT_MISSING_PERSON_ID"
+  echo
+  echo "NOTE: the KITS internal gateway schemas can also be checked without docker (e.g. from the"
+  echo "      CDP post-deployment test suite, which can't start containers):"
+  echo "  CONTRACT_RUNNER=local - run the schemathesis on the PATH instead of the docker image"
+  echo "  CONTRACT_ALLURE_DIR   - also write Allure results to this directory (an absolute path)"
+  echo
   echo "NOTE: additionally the following environment variables must be set:"
-  echo "  CDP_API_KEY - CDP Platform developer API key "
-  echo "  KITS_INTERNAL_URL  - the URL of the KITS API to use (this should be the DAL Mock proxy endpoint, via the ephemeral endpoint)"
-  echo "  CDP_API_KEY    - CDP Platform developer API key"
+  echo "  KITS_INTERNAL_URL  - the URL of the KITS API to use (defaults to the deployed mock's"
+  echo "                       /proxy/internal/extapi ephemeral route)"
+  echo "  CDP_API_KEY    - CDP Platform developer API key; not needed for the KITS internal"
+  echo "                   gateway when KITS_INTERNAL_URL is set, e.g. to the mock's own URL"
   echo "  DEFRA_ID_TOKEN - a pre-issued Defra Identity token; if unset one is generated"
   echo "                   with scripts/get-defra-id-token.js, which needs DEFRA_ID_CRN,"
   echo "                   DEFRA_ID_PASSWORD and the DEFRA_ID_* client config (see .env.example)"
@@ -178,6 +188,11 @@ require_numeric() {
   done
 }
 
+if [ "${CONTRACT_READ_ONLY}" = true ] && [ -n "${CONTRACT_WRITE_ORG_ID}${CONTRACT_WRITE_PERSON_ID}${CONTRACT_WRITE_CRN}" ]; then
+  echo "ERROR: CONTRACT_READ_ONLY=true can't be used with a CONTRACT_WRITE_* variable" 1>&2
+  exit 1
+fi
+
 cleanup() {
   local status=$?
   if [ ${status} -ne 0 ] && ls "${baseDir}"/tmp/*vcr.yaml > /dev/null 2>&1; then
@@ -263,6 +278,11 @@ case "$1" in
 .paths["/bank-change-service/v1/locked-status/{organisationId}/{personId}"].get.parameters[1].schema.examples = [strenv(CONTRACT_BANK_PERSON_ID)] |
 .paths["/bank-change-service/v1/account-status/{organisationId}"].get.parameters[0].schema.examples = [strenv(CONTRACT_BANK_ORG_ID)] |
 .paths["/bank-change-service/v1/existing-accounts/{frn}"].get.parameters[0].schema.examples = [strenv(CONTRACT_BANK_FRN)]'
+    # upstream accepts some generated submissions (see schemathesis.toml), each a real bank change
+    if [ "${CONTRACT_READ_ONLY}" = true ]; then
+      mutations="${mutations}"' |
+del(.paths["/bank-change-service/v1/submit"])'
+    fi
     gateway="kits-internal"
     ;;
   a | auth | authenticate )
@@ -434,17 +454,20 @@ del(.paths["/person/{personId}/deactivate"], .paths["/person/create"]) |
     # Two of the update request examples are also sent to CONTRACT_MISSING_PERSON_ID, whether or
     # not CONTRACT_WRITE_PERSON_ID is set: missingFirstName for the 404 (upstream looks up the
     # person before checking the names) and notAnObject for the 400 that comes before it. Neither
-    # is a valid update, and the run stops if that person turns out to exist.
-    require_numeric CONTRACT_MISSING_PERSON_ID
-    missing_person_operation='updatePersonDetails'
+    # is a valid update, and the run stops if that person turns out to exist. CONTRACT_READ_ONLY=true
+    # leaves them out too.
+    if [ "${CONTRACT_READ_ONLY}" != true ]; then
+      require_numeric CONTRACT_MISSING_PERSON_ID
+      missing_person_operation='updatePersonDetails'
+      missing_person_mutations='.paths["/person/{personId}"].put.parameters[0].schema.examples = [env(CONTRACT_MISSING_PERSON_ID)] |
+.paths["/person/{personId}"].put.requestBody.content["application/json"].examples |= pick(["missingFirstName", "notAnObject"])'
+    fi
     # newer schemathesis versions complete or drop request examples that don't match the request
     # schema, so the update's request schema is relaxed here, letting the examples that upstream
     # rejects be sent as they are. Their responses are still checked against the schema, and the
     # update only ever gets the examples phase.
     mutations="${mutations}"' |
 .paths["/person/{personId}"].put.requestBody.content["application/json"].schema = {}'
-    missing_person_mutations='.paths["/person/{personId}"].put.parameters[0].schema.examples = [env(CONTRACT_MISSING_PERSON_ID)] |
-.paths["/person/{personId}"].put.requestBody.content["application/json"].examples |= pick(["missingFirstName", "notAnObject"])'
     if [ -n "${CONTRACT_WRITE_PERSON_ID}" ]; then
       require_numeric CONTRACT_WRITE_PERSON_ID
       mutations="${mutations}"' |
@@ -528,44 +551,72 @@ fi
 
 # run schemathesis tests
 if [ "${gateway}" = "kits-internal" ]; then # KITS internal gateway
-  if [ -z "${CDP_API_KEY}" ]; then
+  # the developer API key is only needed for the default (ephemeral) URL
+  if [ -z "${CDP_API_KEY}" ] && [ -z "${KITS_INTERNAL_URL}" ]; then
     echo "ERROR: CDP_API_KEY environment variable is not set" 1>&2
     usage
     exit 1
   fi
+  api_key_header=()
+  if [ -n "${CDP_API_KEY}" ]; then
+    api_key_header=(--header "x-api-key: ${CDP_API_KEY}")
+  fi
   # NOTE: endpoint-specific check exclusions are configured in schemathesis.toml
   kits_internal_url="${KITS_INTERNAL_URL:-https://ephemeral-protected.api.dev.cdp-int.defra.cloud/fcp-dal-upstream-services-mock/proxy/internal/extapi}"
+  # where schemathesis finds the run's files: ./tmp is mounted at /tmp in docker
+  if [ "${CONTRACT_RUNNER:-docker}" = "local" ]; then
+    work_dir="${baseDir}/tmp"
+    allure_dir="${CONTRACT_ALLURE_DIR}"
+  else
+    work_dir=/tmp
+    allure_dir="${CONTRACT_ALLURE_DIR:+/allure-results}"
+  fi
+  allure_options=()
+  if [ -n "${allure_dir}" ]; then
+    allure_options=(--report allure --report-allure-path "${allure_dir}")
+  fi
   # usage: run_kits_internal REPORT_NAME [SCHEMATHESIS_RUN_OPTION...]
-  # set SCHEMA_FILE to test a schema other than /tmp/schema.json
+  # set SCHEMA_FILE to test a schema other than ${work_dir}/schema.json
   run_kits_internal() {
     local report_name="$1"
     # drop REPORT_NAME, leaving only the schemathesis options in "$@"
     shift
-    docker run --rm --network=host --pull always \
-      -v ${baseDir}/tmp:/tmp \
-      -v ${baseDir}/schemathesis.toml:/tmp/schemathesis.toml:ro \
-      -v ${baseDir}/hooks.py:/app/hooks.py:ro \
-      -e SCHEMATHESIS_HOOKS=hooks \
-      -e CONTRACT_WRITE_PERSON_ID \
-      -e CONTRACT_MISSING_PERSON_ID \
-      -e PERSON_SEARCH_EXPECTED \
-      -e ORG_SEARCH_EXPECTED \
-      schemathesis/schemathesis:stable \
-        --config-file /tmp/schemathesis.toml \
-        run "${SCHEMA_FILE:-/tmp/schema.json}" \
-          --header "email: ${TEST_USER_EMAIL:-testuser01@defra.gov.uk}" \
-          --header "x-api-key: ${CDP_API_KEY}" \
-          --exclude-checks=unsupported_method,not_a_server_error \
-          --report-vcr-path "/tmp/${report_name}" \
-          --url "${kits_internal_url}" \
-          "$@"
+    local run_options=(
+      run "${SCHEMA_FILE:-${work_dir}/schema.json}"
+        --header "email: ${TEST_USER_EMAIL:-testuser01@defra.gov.uk}"
+        "${api_key_header[@]}"
+        --exclude-checks=unsupported_method,not_a_server_error
+        --report-vcr-path "${work_dir}/${report_name}"
+        "${allure_options[@]}"
+        --url "${kits_internal_url}"
+        "$@"
+    )
+    if [ "${CONTRACT_RUNNER:-docker}" = "local" ]; then
+      # run from ./tmp, which is cleaned up, as schemathesis keeps a .schemathesis cache where it runs
+      ( cd "${work_dir}" && PYTHONPATH="${baseDir}${PYTHONPATH:+:${PYTHONPATH}}" SCHEMATHESIS_HOOKS=hooks \
+        schemathesis --config-file "${baseDir}/schemathesis.toml" "${run_options[@]}" )
+    else
+      docker run --rm --network=host --pull always \
+        -v ${baseDir}/tmp:/tmp \
+        -v ${baseDir}/schemathesis.toml:/tmp/schemathesis.toml:ro \
+        -v ${baseDir}/hooks.py:/app/hooks.py:ro \
+        ${CONTRACT_ALLURE_DIR:+-v "${CONTRACT_ALLURE_DIR}:/allure-results"} \
+        -e SCHEMATHESIS_HOOKS=hooks \
+        -e CONTRACT_WRITE_PERSON_ID \
+        -e CONTRACT_MISSING_PERSON_ID \
+        -e PERSON_SEARCH_EXPECTED \
+        -e ORG_SEARCH_EXPECTED \
+        schemathesis/schemathesis:stable \
+          --config-file /tmp/schemathesis.toml \
+          "${run_options[@]}"
+    fi
   }
 
   if [ -n "${missing_person_operation}" ]; then
     # the person must not exist, or the examples would overwrite their details
     missing_person_status=$( curl --silent --output /dev/null --write-out '%{http_code}' \
       --header "email: ${TEST_USER_EMAIL:-testuser01@defra.gov.uk}" \
-      --header "x-api-key: ${CDP_API_KEY}" \
+      "${api_key_header[@]}" \
       "${kits_internal_url}/person/${CONTRACT_MISSING_PERSON_ID}/summary" )
     if [ "${missing_person_status}" != "404" ]; then
       echo "ERROR: GET /person/${CONTRACT_MISSING_PERSON_ID}/summary returned ${missing_person_status}, not 404;" 1>&2
@@ -579,7 +630,7 @@ if [ "${gateway}" = "kits-internal" ]; then # KITS internal gateway
     result=0
     if [ -n "${missing_person_operation}" ]; then
       echo "Checking ${missing_person_operation} for a person that doesn't exist (examples phase only)..."
-      SCHEMA_FILE=/tmp/missing-person-schema.json run_kits_internal missing-person-vcr.yaml \
+      SCHEMA_FILE="${work_dir}/missing-person-schema.json" run_kits_internal missing-person-vcr.yaml \
         --include-operation-id "${missing_person_operation}" --phases examples || result=1
     fi
     if [ "${skip_write_operations}" = true ]; then
@@ -592,7 +643,7 @@ if [ "${gateway}" = "kits-internal" ]; then # KITS internal gateway
     fi
     if [ -n "${search_examples_operation}" ]; then
       echo "Checking ${search_examples_operation}'s request examples as written (examples phase only)..."
-      SCHEMA_FILE=/tmp/search-examples-schema.json run_kits_internal search-examples-vcr.yaml \
+      SCHEMA_FILE="${work_dir}/search-examples-schema.json" run_kits_internal search-examples-vcr.yaml \
         --include-operation-id "${search_examples_operation}" --phases examples || result=1
     fi
     echo "Checking the other operations (all phases)..."

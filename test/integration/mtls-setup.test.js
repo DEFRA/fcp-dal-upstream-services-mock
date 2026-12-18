@@ -79,12 +79,14 @@ describe('mTLS setup', () => {
   })
 
   it('should accept connections with valid client certificate', async () => {
+    // arrange
     const key = await readFile(join(mtlsDir, 'client.key'), 'utf8')
     const cert = await readFile(join(mtlsDir, 'client.crt'), 'utf8')
 
+    // act / assert
     expect(await makeRequest({ ...options, key, cert })).toEqual({
       statusCode: 200,
-      body: { message: 'success' }
+      body: { message: 'success', version: null }
     })
   })
 })
