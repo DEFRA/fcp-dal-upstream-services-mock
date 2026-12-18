@@ -1,3 +1,4 @@
+import { beforeAll, describe, expect, it } from 'vitest'
 import Hapi from '@hapi/hapi'
 import { authenticate } from '../../../../../src/routes/kits-v1/authenticate-data.js'
 import { loadSchema } from '../../../../../src/utils/validatePayload.js'

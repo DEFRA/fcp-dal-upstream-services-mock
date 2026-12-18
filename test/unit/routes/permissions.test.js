@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest'
 import { parseRequestedFunctions } from '../../../src/routes/kits-v1/permissions.js'
 
 describe('permissions route - parseRequestedFunctions', () => {

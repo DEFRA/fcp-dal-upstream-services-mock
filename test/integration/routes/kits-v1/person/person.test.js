@@ -1,3 +1,4 @@
+import { beforeAll, describe, expect, it, test } from 'vitest'
 import Hapi from '@hapi/hapi'
 import { config } from '../../../../../src/config.js'
 import { crnToPersonId } from '../../../../../src/factories/id-lookups.js'
@@ -331,12 +332,12 @@ describe('Person routes', () => {
       id,
       fullName: `${firstName} ${lastName}`,
       primaryAddress: address,
-      personalIdentifiers: personalIdentifiers,
+      personalIdentifiers,
       nationalInsuranceNumber: null,
       customerReference: customerReferenceNumber,
-      email: email,
-      locked: locked,
-      deactivated: deactivated
+      email,
+      locked,
+      deactivated
     })
   })
 

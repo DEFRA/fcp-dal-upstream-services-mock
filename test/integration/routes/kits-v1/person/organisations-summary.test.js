@@ -1,3 +1,4 @@
+import { beforeAll, describe, expect, it } from 'vitest'
 import Hapi from '@hapi/hapi'
 import { emulateUpstreamErrors } from '../../../../../src/common/helpers/fail-action.js'
 import { person } from '../../../../../src/routes/kits-v1/person.js'

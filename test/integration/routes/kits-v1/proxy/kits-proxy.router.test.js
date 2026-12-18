@@ -1,11 +1,10 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
 import Hapi from '@hapi/hapi'
 
 const mockFetch = vi.fn()
 vi.mock('undici', () => ({
   fetch: mockFetch,
-  EnvHttpProxyAgent: class {
-    constructor() {}
-  }
+  EnvHttpProxyAgent: class {}
 }))
 
 vi.mock('node:tls', () => ({
@@ -37,7 +36,7 @@ vi.mock('../../../../../src/config.js', () => ({
         'kitsProxy.external.gatewayUrl': EXTERNAL_URL,
         'kitsProxy.gatewayTimeoutMs': 5000
       })[key],
-    get decodedKitsMTLS() {
+    get decodedKitsMTLS () {
       return mockMTLSConfig
     }
   }

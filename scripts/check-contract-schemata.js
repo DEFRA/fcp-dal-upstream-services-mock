@@ -31,12 +31,9 @@ if (
 ) {
   if (!schemata.length) console.error('No mock schema files found.')
   if (!configured.length) console.error('No default SCHEMAS list found.')
-  if (missing.length)
-    console.error(`Missing contract tests: ${missing.join(', ')}`)
-  if (unexpected.length)
-    console.error(`Unknown contract test schemata: ${unexpected.join(', ')}`)
-  if (duplicates.length)
-    console.error(`Duplicate contract test schemata: ${duplicates.join(', ')}`)
+  if (missing.length) { console.error(`Missing contract tests: ${missing.join(', ')}`) }
+  if (unexpected.length) { console.error(`Unknown contract test schemata: ${unexpected.join(', ')}`) }
+  if (duplicates.length) { console.error(`Duplicate contract test schemata: ${duplicates.join(', ')}`) }
   exit(1)
 } else {
   console.log(`All ${schemata.length} mock schemata have contract tests.`)

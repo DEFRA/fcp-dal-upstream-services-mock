@@ -1,3 +1,5 @@
+import { afterAll, beforeAll, describe, expect, it, test } from 'vitest'
+
 describe('Basic queries for faked routes', () => {
   let mockServer
   const PROCESS_ENV = process.env
@@ -259,7 +261,7 @@ describe('Basic queries for faked routes', () => {
       // Also check org added to person
       const personOrgs = await mockServer.inject({
         method: 'GET',
-        url: `/extapi/organisation/person/11111111/summary?search=`
+        url: '/extapi/organisation/person/11111111/summary?search='
       })
 
       expect(personOrgs.statusCode).toBe(200)

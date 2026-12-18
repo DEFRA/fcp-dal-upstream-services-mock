@@ -1,3 +1,4 @@
+import { beforeAll, describe, expect, it } from 'vitest'
 import Hapi from '@hapi/hapi'
 import inert from '@hapi/inert'
 import { schemata } from '../../../src/plugins/schemata.js'

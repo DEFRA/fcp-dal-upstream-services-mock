@@ -1,3 +1,4 @@
+import { beforeAll, describe, expect, it } from 'vitest'
 import Hapi from '@hapi/hapi'
 import { retrievePayments } from '../../../../src/factories/payments.factory.js'
 import { payments } from '../../../../src/routes/hitachi/payments.js'

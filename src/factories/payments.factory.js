@@ -141,8 +141,8 @@ const generateHoldCodes = () => {
 
   return faker.datatype.boolean({ probability: 0.25 })
     ? faker.helpers.arrayElements(
-        onHoldCodes,
-        faker.number.int({ min: 1, max: 5 })
-      )
+      onHoldCodes,
+      faker.number.int({ min: 1, max: 5 })
+    )
     : notOnHoldCode
 }

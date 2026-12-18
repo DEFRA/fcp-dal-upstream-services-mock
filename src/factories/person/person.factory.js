@@ -42,7 +42,7 @@ const generatePerson = (personId, crn, overrides = {}) => {
     otherTitle: faker.person.suffix(),
     firstName,
     middleName: faker.person.firstName(),
-    lastName: lastName,
+    lastName,
     dateOfBirth: faker.date
       .birthdate({ min: 18, max: 90, mode: 'age' })
       .getTime(),
@@ -298,7 +298,7 @@ export const markPersonEmailValidated = (crn, email) => {
 export const lockPerson = (personId, locked = true) => {
   const person = allPeople().find((person) => person.id === personId)
   if (!person) {
-    throw Boom.notFound(`Person not found`)
+    throw Boom.notFound('Person not found')
   }
   person.locked = locked
 }
@@ -308,7 +308,7 @@ export const unlockPerson = (personId) => lockPerson(personId, false)
 export const deactivatePerson = (personId) => {
   const person = allPeople().find((person) => person.id === personId)
   if (!person) {
-    throw Boom.notFound(`Person not found`)
+    throw Boom.notFound('Person not found')
   }
   person.deactivated = true
 }

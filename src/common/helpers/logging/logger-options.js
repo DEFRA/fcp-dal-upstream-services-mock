@@ -8,7 +8,7 @@ const serviceVersion = config.get('serviceVersion')
 
 const customTransform = {
   formatters: {
-    log(object) {
+    log (object) {
       if (!object?.payload) return object
 
       return { ...object, url: { query: JSON.stringify(object.payload) } }
@@ -24,7 +24,7 @@ const formatters = {
   ecs: {
     ...ecsTransform,
     formatters: {
-      log(object, ...rest) {
+      log (object, ...rest) {
         return ecsTransform.formatters.log(
           customTransform.formatters.log(object),
           ...rest
@@ -45,7 +45,7 @@ export const loggerOptions = {
   logPayload: true,
   ...formatters[logConfig.format],
   nesting: true,
-  mixin() {
+  mixin () {
     const mixinValues = {}
     const traceId = getTraceId()
     if (traceId) {

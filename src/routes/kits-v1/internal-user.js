@@ -77,8 +77,8 @@ export const internalUser = [
         module.toUpperCase() === 'CUST_SS_PORTAL'
           ? retrieveInternalAuthorisationByFunction(email, requested)
           : Object.fromEntries(
-              requested.map((functionName) => [functionName, false])
-            )
+            requested.map((functionName) => [functionName, false])
+          )
 
       return h.response({ ...responseWrapper, data })
     }

@@ -82,9 +82,9 @@ export const retrieveOrganisationAgreements = (sbi, orgId) => {
     const paymentSchedules = agreement.payment_schedules
       ? agreement.payment_schedules.map(() => createPaymentSchedule())
       : Array.from(
-          { length: faker.number.int({ min: 0, max: 3 }) },
-          createPaymentSchedule
-        )
+        { length: faker.number.int({ min: 0, max: 3 }) },
+        createPaymentSchedule
+      )
 
     return createAgreementMock(sbi, {
       ...agreement,

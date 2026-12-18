@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest'
 import {
   KNOWN_FUNCTIONS,
   KNOWN_INTERNAL_FUNCTIONS,

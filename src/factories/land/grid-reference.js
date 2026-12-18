@@ -137,7 +137,7 @@ const pointInRing = ([x, y], ring) => {
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
     const [xi, yi] = ring[i]
     const [xj, yj] = ring[j]
-    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) {
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) {
       inside = !inside
     }
   }
@@ -172,7 +172,7 @@ const polygonPointOnSurface = (rings) => {
     for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
       const [xi, yi] = ring[i]
       const [xj, yj] = ring[j]
-      if (yi > y !== yj > y) {
+      if ((yi > y) !== (yj > y)) {
         crossings.push(xi + ((y - yi) * (xj - xi)) / (yj - yi))
       }
     }
