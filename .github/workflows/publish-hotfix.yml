@@ -28,11 +28,16 @@ jobs:
           node-version-file: '.nvmrc'
           cache: npm
 
-      - name: Install, lint, & test
+      - name: Install dependencies
         run: |
           npm ci
           npm run postinstall
-          npm test
+
+      - name: Code quality checks
+        run: npm run check
+
+      - name: Run tests
+        run: npm test
 
       - name: Publish Hot Fix
         uses: DEFRA/cdp-build-action/build-hotfix@e48f64a5c90fe53773bce0bd5d8195fbd19aae95 # v1.7.0
