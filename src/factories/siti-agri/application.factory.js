@@ -219,7 +219,7 @@ const createApplication = (sbi, overrides = {}) => {
   }
 }
 
-export const createApplications = (orgId, sbi) => {
+const createApplications = (orgId, sbi) => {
   safeSeed(orgId)
   const applicationsData =
     orgIdLookup[orgId]?.applications?.map((application) =>

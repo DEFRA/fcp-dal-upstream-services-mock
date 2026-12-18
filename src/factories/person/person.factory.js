@@ -365,7 +365,7 @@ export const createPerson = (payload = {}) => {
   return `${customerReferenceNumber}`
 }
 
-export const ensureDigitalContactPartyId = (personId) => {
+const ensureDigitalContactPartyId = (personId) => {
   if (!personIdToDigitalContactPartyId[personId]) {
     safeSeed([personId, 'partyDigitalContactId'])
     const digitalContactPartyId = fakeId()

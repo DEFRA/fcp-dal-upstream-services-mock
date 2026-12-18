@@ -26,7 +26,8 @@
     "generate:defraid-token": "dotenv -e .env -- node scripts/get-defra-id-token.js",
     "check:synthetic-ids": "sfd-id-check --staged",
     "format": "prettier --log-level warn --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "knip": "knip --treat-config-hints-as-errors"
   },
   "author": "Defra DDTS",
   "license": "OGL-UK-3.0",
@@ -56,6 +57,7 @@
     "fcp-sfd-core": "github:DEFRA/fcp-sfd-core#95f58ade56b2d0dd0f15bdcba6a5f37a54bcc939",
     "got": "15.1.0",
     "husky": "9.1.7",
+    "knip": "6.55.0",
     "neostandard": "0.14.2",
     "nodemon": "3.1.14",
     "prettier": "3.10.2",

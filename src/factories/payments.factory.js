@@ -14,7 +14,7 @@ const createLineItem = (overrides = {}) => ({
   ...overrides
 })
 
-export const createPayment = ({ parmLineItems, ...overrides } = {}) => {
+const createPayment = ({ parmLineItems, ...overrides } = {}) => {
   parmLineItems = Array.from(
     parmLineItems ?? { length: faker.number.int({ min: 1, max: 5 }) },
     (itemOverrides) => createLineItem(itemOverrides)

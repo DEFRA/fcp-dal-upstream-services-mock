@@ -88,7 +88,7 @@ export const retrieveCPHs = (sbi, orgId) => {
   )
 }
 
-export const generateLandUseInfo = (
+const generateLandUseInfo = (
   overrides = {},
   refDate = faker.date.past({ years: 5, refDate: '2025-01-01T00:00:00.000Z' })
 ) => ({

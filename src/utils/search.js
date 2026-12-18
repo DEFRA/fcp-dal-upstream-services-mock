@@ -3,7 +3,7 @@ import Boom from '@hapi/boom'
 // the person and organisation searches read a request the same way, and accept every
 // searchFieldType of both, each with its own shortest `primarySearchPhrase`. a phrase is measured
 // as text, as written in the request, so a number counts the characters of its json
-export const SEARCH_PHRASE_MIN_LENGTHS = {
+const SEARCH_PHRASE_MIN_LENGTHS = {
   CUSTOMER_REFERENCE: 10,
   PERSONAL_IDENTIFIER: 9,
   CUSTOMER_NAME: 1,
