@@ -1,3 +1,4 @@
+import { beforeAll, describe, expect, test } from 'vitest'
 import Hapi from '@hapi/hapi'
 import { retrieveOrganisationAgreements } from '../../../../../src/factories/siti-agri/agreement.factory.js'
 import { sitiagri } from '../../../../../src/routes/kits-v1/siti-agri.js'
@@ -17,10 +18,10 @@ describe('Basic queries for faked routes', () => {
   })
 
   describe('SitiAgri route', () => {
-    it('Should return data for /SitiAgriApi/cv/agreementsByBusiness/sbi/811111111/list', async () => {
+    test('Should return data for /SitiAgriApi/cv/agreementsByBusiness/sbi/811111111/list', async () => {
       const response = await server.inject({
         method: 'GET',
-        url: `/SitiAgriApi/cv/agreementsByBusiness/sbi/811111111/list`
+        url: '/SitiAgriApi/cv/agreementsByBusiness/sbi/811111111/list'
       })
 
       expect(response.statusCode).toBe(200)
@@ -29,10 +30,10 @@ describe('Basic queries for faked routes', () => {
       const agreements = retrieveOrganisationAgreements(811111111)
       expect(json.data).toEqual(agreements)
     })
-    it('Should return random data for SBI without defined agreements in config', async () => {
+    test('Should return random data for SBI without defined agreements in config', async () => {
       const response = await server.inject({
         method: 'GET',
-        url: `/SitiAgriApi/cv/agreementsByBusiness/sbi/850000001/list`
+        url: '/SitiAgriApi/cv/agreementsByBusiness/sbi/850000001/list'
       })
 
       expect(response.statusCode).toBe(200)
@@ -42,7 +43,7 @@ describe('Basic queries for faked routes', () => {
       expect(json.data).toEqual(agreements)
     })
 
-    it('should GET a agreements conforming to the schema', async () => {
+    test('should GET a agreements conforming to the schema', async () => {
       const { result, statusCode } = await server.inject({
         method: 'GET',
         url: '/SitiAgriApi/cv/agreementsByBusiness/sbi/811111111/list'

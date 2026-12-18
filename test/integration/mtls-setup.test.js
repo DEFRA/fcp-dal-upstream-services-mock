@@ -1,3 +1,4 @@
+import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import { execSync } from 'node:child_process'
 import { readFile, rm } from 'node:fs/promises'
 import { request, Server } from 'node:https'
@@ -67,18 +68,18 @@ describe('mTLS setup', () => {
     await rm(mtlsDir, { recursive: true, force: true })
   })
 
-  it('should start HTTPS server with mTLS enabled', async () => {
+  test('should start HTTPS server with mTLS enabled', async () => {
     expect(hapi.listener).toBeInstanceOf(Server)
     expect(hapi.listener).toEqual(
       expect.objectContaining({ rejectUnauthorized: true, requestCert: true })
     )
   })
 
-  it('should reject connections without client certificate', async () => {
+  test('should reject connections without client certificate', async () => {
     await expect(makeRequest(options)).rejects.toThrow(/certificate required/)
   })
 
-  it('should accept connections with valid client certificate', async () => {
+  test('should accept connections with valid client certificate', async () => {
     // arrange
     const key = await readFile(join(mtlsDir, 'client.key'), 'utf8')
     const cert = await readFile(join(mtlsDir, 'client.crt'), 'utf8')

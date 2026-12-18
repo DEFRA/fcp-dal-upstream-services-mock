@@ -351,7 +351,7 @@ export const person = [
         )
       ) {
         logger.info(
-          `confirm email: email is already verified by another person`
+          'confirm email: email is already verified by another person'
         )
         throw Boom.conflict('HTTP 409 Conflict', request)
       }

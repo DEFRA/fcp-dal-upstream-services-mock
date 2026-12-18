@@ -1,21 +1,18 @@
-import { defineConfig, globalIgnores } from 'eslint/config'
-import globals from 'globals'
+import { globalIgnores } from 'eslint/config'
+import { neostandard, resolveIgnoresFromGitignore } from 'neostandard'
+import vitest from '@vitest/eslint-plugin'
 
-export default defineConfig([
+export default [
+  globalIgnores([...resolveIgnoresFromGitignore(), 'version1-open-api-spec/']),
+  ...neostandard(),
   {
-    languageOptions: {
-      ecmaVersion: 'latest',
-      sourceType: 'module',
-      globals: {
-        ...globals.node
-      }
-    },
+    files: ['**/*.test.{js,mjs,cjs}', '**/*.spec.{js,mjs,cjs}'],
+    plugins: { vitest },
     rules: {
-      'no-unused-vars': [
+      'vitest/consistent-test-it': [
         'error',
-        { ignoreRestSiblings: true, argsIgnorePattern: '^_' }
+        { fn: 'test', withinDescribe: 'test' }
       ]
     }
-  },
-  globalIgnores(['coverage', 'version1-open-api-spec'])
-])
+  }
+]

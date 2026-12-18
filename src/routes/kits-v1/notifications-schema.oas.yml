@@ -84,13 +84,7 @@ paths:
           allowEmptyValue: true
           schema:
             type: string
-            enum:
-              [
-                'archived',
-                'notArchived',
-                'notArchivedRead',
-                'notArchivedNotRead'
-              ]
+            enum: ['archived', 'notArchived', 'notArchivedRead', 'notArchivedNotRead']
       responses:
         '200':
           description: A page of the person's messages.

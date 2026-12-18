@@ -112,27 +112,3 @@ export const getLandParcels = (
 
   return fakeLandParcels
 }
-
-export const getLandCovers = (
-  orgId,
-  coverOverrides = Array.from({ length: faker.number.int({ min: 0, max: 10 }) })
-) => {
-  if (orgIdLookup[orgId]?.land?.covers !== undefined) {
-    return orgIdLookup[orgId]?.land?.covers
-  }
-
-  const fakeLandCovers = coverOverrides.map((coverOverride = {}) => ({
-    id: faker.number.int({ min: 1000000, max: 9999999 }),
-    properties: {
-      area: faker.number.float({ min: 0, max: 1000000 }),
-      code: faker.string.numeric({ length: 3 }),
-      name: faker.lorem.word(),
-      isBpsEligible: faker.datatype.boolean(0.1)
-    },
-    type: 'Feature',
-    geometry: faker.helpers.arrayElement(validGeometries),
-    ...coverOverride
-  }))
-
-  return fakeLandCovers
-}

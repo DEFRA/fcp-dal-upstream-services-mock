@@ -1,3 +1,4 @@
+import { beforeAll, describe, expect, test } from 'vitest'
 import Hapi from '@hapi/hapi'
 import { referenceData } from '../../../../src/routes/kits-v1/reference-data.js'
 import { loadSchema } from '../../../../src/utils/validatePayload.js'
@@ -15,7 +16,7 @@ describe('Reference Data routes', () => {
     ])
   })
 
-  it.each([
+  test.each([
     ['business types', '/reference/business-types'],
     ['legal status', '/reference/legalstatus'],
     ['titles', '/reference/titles']

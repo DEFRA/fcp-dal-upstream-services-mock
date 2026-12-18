@@ -279,11 +279,11 @@ const generateOrganisation = (orgId, sbi, overrides = {}) => {
     isAccountablePeopleDeclarationCompleted: nft(7, 1, 2),
     additionalBusinessActivities: hasAdditionalBusinessActivities
       ? fakeIds(faker.number.int({ min: 1, max: 3 }), 164946, 964946).map(
-          (id, i) => ({
-            id: Number.parseInt(id, 10),
-            type: `Additional Business Activity ${i}`
-          })
-        )
+        (id, i) => ({
+          id: Number.parseInt(id, 10),
+          type: `Additional Business Activity ${i}`
+        })
+      )
       : null,
     ...overrides
   }
@@ -516,8 +516,7 @@ const unknownEntryField = (entries, knownFields) =>
  * checked, with a plain-text 400; returns a message naming the field, if any.
  */
 export const unrecognisedAuthorisationField = (payload) => {
-  if (!payload || typeof payload !== 'object' || Array.isArray(payload))
-    return undefined
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) { return undefined }
 
   const bodyField = unknownField(payload, ['personRoles', 'personPrivileges'])
   if (bodyField) return `Unrecognized field "${bodyField}" in body`
@@ -529,8 +528,7 @@ export const unrecognisedAuthorisationField = (payload) => {
     'personId',
     'privilegeNames'
   ])
-  if (privilegeField)
-    return `Unrecognized field "${privilegeField}" in personPrivileges`
+  if (privilegeField) { return `Unrecognized field "${privilegeField}" in personPrivileges` }
 
   return undefined
 }

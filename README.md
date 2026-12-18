@@ -136,6 +136,9 @@ ncu --interactive --format group
 
 ### Formatting
 
+After installing the development dependencies, run `npm run check` locally before opening a pull
+request. CI runs the same code quality checks.
+
 #### Windows prettier issue
 
 If you are having issues with formatting of line breaks on Windows update your global git config by running:

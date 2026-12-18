@@ -1,3 +1,4 @@
+import { beforeAll, describe, expect, test } from 'vitest'
 import Hapi from '@hapi/hapi'
 import { authenticate } from '../../../../../src/routes/kits-v1/authenticate-data.js'
 import { loadSchema } from '../../../../../src/utils/validatePayload.js'
@@ -15,7 +16,7 @@ describe('Fake Authenticate data', () => {
     ])
   })
 
-  it('should return 204 if person found with no authenticate data set', async () => {
+  test('should return 204 if person found with no authenticate data set', async () => {
     const { statusCode } = await server.inject({
       method: 'GET',
       url: '/external-auth/security-answers/9111111400'
@@ -23,7 +24,7 @@ describe('Fake Authenticate data', () => {
     expect(statusCode).toBe(204)
   })
 
-  it('should GET authenticate data conforming to the schema', async () => {
+  test('should GET authenticate data conforming to the schema', async () => {
     const { result, statusCode } = await server.inject({
       method: 'GET',
       url: '/external-auth/security-answers/9111111200'
@@ -37,7 +38,7 @@ describe('Fake Authenticate data', () => {
   })
 
   describe('POST /external-auth/security-answers/{crn}', () => {
-    it('should save security answers that are then returned by GET', async () => {
+    test('should save security answers that are then returned by GET', async () => {
       const { statusCode } = await server.inject({
         method: 'POST',
         url: '/external-auth/security-answers/9111111400',
@@ -68,7 +69,7 @@ describe('Fake Authenticate data', () => {
       )
     })
 
-    it('should save null for omitted answers', async () => {
+    test('should save null for omitted answers', async () => {
       await server.inject({
         method: 'POST',
         url: '/external-auth/security-answers/9111111300',
@@ -86,7 +87,7 @@ describe('Fake Authenticate data', () => {
       })
     })
 
-    it('should not reject a payload with unknown fields', async () => {
+    test('should not reject a payload with unknown fields', async () => {
       const { statusCode } = await server.inject({
         method: 'POST',
         url: '/external-auth/security-answers/9111111100',
@@ -95,7 +96,7 @@ describe('Fake Authenticate data', () => {
       expect(statusCode).toBe(200)
     })
 
-    it.each([
+    test.each([
       ['an empty body', undefined],
       ['a null body', 'null']
     ])('should return 500 for %s', async (_, payload) => {
@@ -111,7 +112,7 @@ describe('Fake Authenticate data', () => {
       expect(statusCode).toBe(500)
     })
 
-    it.each([
+    test.each([
       ['an array', '[]'],
       ['a string', '"x"'],
       ['a number', '5'],
@@ -135,7 +136,7 @@ describe('Fake Authenticate data', () => {
       }
     )
 
-    it('should save a number or boolean answer as text, a number as written', async () => {
+    test('should save a number or boolean answer as text, a number as written', async () => {
       // arrange
       await server.inject({
         method: 'POST',
@@ -161,7 +162,7 @@ describe('Fake Authenticate data', () => {
       )
     })
 
-    it.each([
+    test.each([
       ['an object before a string', '{"date": {}, "date": "a"}', 400],
       ['a string before an object', '{"date": "a", "date": []}', 400],
       ['two strings', '{"date": "a", "date": "b"}', 200],
@@ -186,7 +187,7 @@ describe('Fake Authenticate data', () => {
       }
     )
 
-    it.each(['text/plain', 'text/json', 'application/json-seq'])(
+    test.each(['text/plain', 'text/json', 'application/json-seq'])(
       'should return 415 for a %s body',
       async (contentType) => {
         // arrange / act
@@ -206,7 +207,7 @@ describe('Fake Authenticate data', () => {
       }
     )
 
-    it('should accept application/json in any case', async () => {
+    test('should accept application/json in any case', async () => {
       // arrange / act
       const { statusCode } = await server.inject({
         method: 'POST',
@@ -219,7 +220,7 @@ describe('Fake Authenticate data', () => {
       expect(statusCode).toBe(200)
     })
 
-    it.each([
+    test.each([
       ['an unmappable body', 'application/json', '[]'],
       ['a null body', 'application/json', 'null'],
       ['a text/plain body', 'text/plain', '{}']
@@ -239,7 +240,7 @@ describe('Fake Authenticate data', () => {
       }
     )
 
-    it.each(['date', 'event', 'location'])(
+    test.each(['date', 'event', 'location'])(
       'should return 500 when %s is longer than 256 characters',
       async (field) => {
         const { statusCode } = await server.inject({
@@ -251,7 +252,7 @@ describe('Fake Authenticate data', () => {
       }
     )
 
-    it('should save answers that are exactly 256 characters', async () => {
+    test('should save answers that are exactly 256 characters', async () => {
       const answer = 'a'.repeat(256)
       const { statusCode } = await server.inject({
         method: 'POST',
@@ -261,7 +262,7 @@ describe('Fake Authenticate data', () => {
       expect(statusCode).toBe(200)
     })
 
-    it('should return 403 for an invalid CRN', async () => {
+    test('should return 403 for an invalid CRN', async () => {
       const { statusCode } = await server.inject({
         method: 'POST',
         url: '/external-auth/security-answers/abc',
@@ -270,7 +271,7 @@ describe('Fake Authenticate data', () => {
       expect(statusCode).toBe(403)
     })
 
-    it('should return 404 for an unknown CRN', async () => {
+    test('should return 404 for an unknown CRN', async () => {
       const { statusCode } = await server.inject({
         method: 'POST',
         url: '/external-auth/security-answers/9999999999',

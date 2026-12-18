@@ -22,28 +22,31 @@ export const createListener = () => {
   server.on('clientError', (err, socket) => {
     logger.warn('Client error on HTTP server', err)
 
+    if (err.code !== 'HPE_INVALID_HEADER_TOKEN') {
+      socket.destroy()
+      return
+    }
+
     // Override default handling of invalid characters in header to match upstream behaviour
-    if ((err.code = 'HPE_INVALID_HEADER_TOKEN')) {
-      const body =
-        '<html><body><h1>400 Bad request</h1>Your browser sent an invalid request.</body></html>'
+    const body =
+      '<html><body><h1>400 Bad request</h1>Your browser sent an invalid request.</body></html>'
 
-      const response = [
-        'HTTP/1.1 400 Bad Request',
-        'Content-Type: text/html',
-        'Content-Length: ' + Buffer.byteLength(body),
-        'Connection: close',
-        'Cache-Control: no-cache',
-        '',
-        body
-      ].join('\r\n')
+    const response = [
+      'HTTP/1.1 400 Bad Request',
+      'Content-Type: text/html',
+      'Content-Length: ' + Buffer.byteLength(body),
+      'Connection: close',
+      'Cache-Control: no-cache',
+      '',
+      body
+    ].join('\r\n')
 
-      if (socket.writable) {
-        socket.write(response)
-        socket.destroy()
-      } else {
-        logger.info('Socket is not writable, skipping response')
-        socket.destroy()
-      }
+    if (socket.writable) {
+      socket.write(response)
+      socket.destroy()
+    } else {
+      logger.info('Socket is not writable, skipping response')
+      socket.destroy()
     }
   })
 

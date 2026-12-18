@@ -1,3 +1,4 @@
+import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import Hapi from '@hapi/hapi'
 import { emulateUpstreamErrors } from '../../../../src/common/helpers/fail-action.js'
 import { personIdToOrgIds } from '../../../../src/factories/id-lookups.js'
@@ -55,7 +56,7 @@ describe('GET /notifications', () => {
     await server.stop({ timeout: 0 })
   })
 
-  it('should match the schema', async () => {
+  test('should match the schema', async () => {
     // arrange
     const schema = await loadSchema(
       'routes/kits-v1/notifications-schema.oas.yml'
@@ -74,7 +75,7 @@ describe('GET /notifications', () => {
     expect(body).toConformToSchema(responseSchema)
   })
 
-  it('should return the messages for the person and organisation, newest first', async () => {
+  test('should return the messages for the person and organisation, newest first', async () => {
     // act
     const { body } = await get(
       `?personId=${personId}&organisationId=${organisationId}`
@@ -93,7 +94,7 @@ describe('GET /notifications', () => {
     ).toBe(true)
   })
 
-  it.each(['', '&organisationId=', '&organisationId'])(
+  test.each(['', '&organisationId=', '&organisationId'])(
     'should return messages for every organisation of the person for "%s"',
     async (query) => {
       // arrange
@@ -120,7 +121,7 @@ describe('GET /notifications', () => {
     }
   )
 
-  it.each([
+  test.each([
     ['person that does not exist', '?personId=99999999'],
     [
       'organisation that does not exist',
@@ -145,7 +146,7 @@ describe('GET /notifications', () => {
     expect(body).toEqual(noMessages)
   })
 
-  it.each([
+  test.each([
     `?personId=%2B${personId}`,
     `?personId=00${personId}`,
     `?personId=${personId}&personId=abc`
@@ -166,7 +167,7 @@ describe('GET /notifications', () => {
       allIds = await getIds(query)
     })
 
-    it.each([
+    test.each([
       ['page=1', 0, 15],
       ['page=2', 15, 15],
       ['page=', 0, 15],
@@ -202,7 +203,7 @@ describe('GET /notifications', () => {
       }
     )
 
-    it.each([
+    test.each([
       'page=42949674',
       'page=85899346',
       'page=2147483647', // sfd-id-check: allow - int32 limit
@@ -220,7 +221,7 @@ describe('GET /notifications', () => {
       }
     )
 
-    it('should return 50 messages by default', async () => {
+    test('should return 50 messages by default', async () => {
       // arrange
       const busyPersonId = Object.keys(personIdToOrgIds).find(
         (id) => personIdToOrgIds[id].length > 10
@@ -242,7 +243,7 @@ describe('GET /notifications', () => {
     const isArchived = ({ archivedAt }) => archivedAt !== null
     const isRead = ({ readAt }) => readAt !== null
 
-    it.each([
+    test.each([
       ['archived', isArchived],
       ['notArchived', (message) => !isArchived(message)],
       ['notArchivedRead', (message) => !isArchived(message) && isRead(message)],
@@ -268,7 +269,7 @@ describe('GET /notifications', () => {
       expect(body.resultCount).toBe(expected.length)
     })
 
-    it.each(['', 'archived', 'notArchivedRead'])(
+    test.each(['', 'archived', 'notArchivedRead'])(
       'should count read and unread messages that are not archived, whatever the filter ("%s")',
       async (filter) => {
         // arrange
@@ -289,7 +290,7 @@ describe('GET /notifications', () => {
       }
     )
 
-    it('should have the archived messages set up for the person', async () => {
+    test('should have the archived messages set up for the person', async () => {
       // act
       const { body } = await get(`${query}&filter=archived`)
 
@@ -305,7 +306,7 @@ describe('GET /notifications', () => {
     })
   })
 
-  it.each([
+  test.each([
     ['', 400, badRequest],
     ['?personId', 400, badRequest],
     ['?personId=', 400, badRequest],

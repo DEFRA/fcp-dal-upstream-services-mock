@@ -115,8 +115,7 @@ const isSimple = (ring) => {
   for (let i = 0; i < n; i++) {
     for (let j = i + 2; j < n; j++) {
       if (i === 0 && j === n - 1) continue
-      if (segmentsIntersect([ring[i], ring[i + 1]], [ring[j], ring[j + 1]]))
-        return false
+      if (segmentsIntersect([ring[i], ring[i + 1]], [ring[j], ring[j + 1]])) { return false }
     }
   }
   return true

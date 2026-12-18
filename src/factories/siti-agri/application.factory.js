@@ -160,7 +160,7 @@ const createApplication = (sbi, overrides = {}) => {
   const year = faker.date.recent({ refDate: '2023-01-01' }).getFullYear()
   const { status, code, portal, transition } =
     faker.helpers.weightedArrayElement(statusMappings)
-  const transition_id = overrides?.transition_id || fakeId()
+  const transitionId = overrides?.transition_id || fakeId()
 
   return {
     sbi,
@@ -192,7 +192,7 @@ const createApplication = (sbi, overrides = {}) => {
     // sometimes duplicates portal_status_s
     portal_status: nullOrFake(() => toTitleCase(status), 0.5),
     fg_active: nullOrFake(() => 'Yes', 0.1), // always seems to be 'Yes'
-    transition_id,
+    transition_id: transitionId,
     transition_name: transition,
     // can sometimes refer to multiple agreements
     agreement_ref: nullOrFake(
@@ -207,7 +207,7 @@ const createApplication = (sbi, overrides = {}) => {
       overrides?.application_history?.length
         ? [
             createHistory({
-              transition_id,
+              transition_id: transitionId,
               transition_name: transition,
               ...overrides.application_history.shift()
             }),
@@ -219,7 +219,7 @@ const createApplication = (sbi, overrides = {}) => {
   }
 }
 
-export const createApplications = (orgId, sbi) => {
+const createApplications = (orgId, sbi) => {
   safeSeed(orgId)
   const applicationsData =
     orgIdLookup[orgId]?.applications?.map((application) =>

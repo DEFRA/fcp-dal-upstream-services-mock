@@ -1,3 +1,4 @@
+import { expect } from 'vitest'
 import Ajv from 'ajv'
 import addFormats from 'ajv-formats'
 
@@ -15,7 +16,7 @@ ajv.addFormat('integer', {
 
 // register a custom schema assertion that checks object conformity
 expect.extend({
-  toConformToSchema(received, schema) {
+  toConformToSchema (received, schema) {
     const validate = ajv.compile(schema)
 
     if (validate(received)) {
@@ -44,7 +45,7 @@ expect.extend({
     return {
       pass: false,
       message: () =>
-        `expected object to conform to schema but got errors:\n` +
+        'expected object to conform to schema but got errors:\n' +
         JSON.stringify(validate.errors, null, 2)
     }
   }

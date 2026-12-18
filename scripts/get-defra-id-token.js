@@ -114,8 +114,7 @@ const firstRelationshipId = async (pickerPageHtml) => {
         'Re-run with DEFRA_ID_RELATIONSHIP_ID set to pick one explicitly.'
     )
   }
-  if (!remoteResource || !bearerToken)
-    fail('picker page had no remoteResource/bearerToken')
+  if (!remoteResource || !bearerToken) { fail('picker page had no remoteResource/bearerToken') }
 
   const fragment = await http.get(remoteResource)
   const relationshipsUrl = fragment.body.match(
@@ -139,8 +138,7 @@ const firstRelationshipId = async (pickerPageHtml) => {
     body: JSON.stringify(payload)
   })
   const relationships = tryJson(res.body).relationships
-  if (!res.ok || !relationships?.length)
-    fail(`user-relationships returned HTTP ${res.statusCode}`)
+  if (!res.ok || !relationships?.length) { fail(`user-relationships returned HTTP ${res.statusCode}`) }
 
   const first = relationships[0]
   console.error(
@@ -181,10 +179,11 @@ const passFrontDoor = async (authorizeEndpoint, b2cBase, config) => {
     })
   const gatePage = await http.get(authorizeUrl)
   const crumb = inputValue(gatePage.body, 'crumb')
-  if (!crumb)
+  if (!crumb) {
     throw new Error(
       'Did not reach the idphub check-js page (unexpected journey).'
     )
+  }
 
   const checkJsUrl = new URL(
     '/registration/journey/check-js/check-js-enabled',
@@ -202,10 +201,11 @@ const passFrontDoor = async (authorizeEndpoint, b2cBase, config) => {
     ?.replace(/&amp;/g, '&')
   const cbCode = inputValue(resumePage.body, 'code')
   const cbState = inputValue(resumePage.body, 'state')
-  if (!callbackAction || !cbCode)
+  if (!callbackAction || !cbCode) {
     throw new Error(
       'idphub did not return a callback code (check-js gate failed).'
     )
+  }
 
   const page = await http.post(callbackAction, {
     headers: {

@@ -1,6 +1,6 @@
-import { fakerEN_GB } from '@faker-js/faker'
+import { fakerEN_GB as faker } from '@faker-js/faker'
 
-export const faker = fakerEN_GB
+export { faker }
 
 // set default ref date to 2025-01-01 to ensure consistent dates using faker.seed
 // https://fakerjs.dev/api/faker#setdefaultrefdate:~:text=faker.setDefaultRefDate()%3A%20For%20generating%20reproducible%20dates.
@@ -79,7 +79,7 @@ export const transformTimestamp = (date) =>
 export const toTitleCase = (str) =>
   str.toLocaleLowerCase().replaceAll(/\b\w/g, (c) => c.toUpperCase())
 
-export function generateId(startingId, excludeList) {
+export function generateId (startingId, excludeList) {
   do {
     startingId += 1
   } while (excludeList.includes(startingId))

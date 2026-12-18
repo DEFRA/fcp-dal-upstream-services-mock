@@ -25,13 +25,17 @@ jobs:
           node-version-file: '.nvmrc'
           cache: npm
 
-      - name: Audit, install, lint, & test
+      - name: Audit and install
         run: |
           npm audit --omit=dev
           npm ci
           npm run postinstall
-          npm run lint
-          npm t
+
+      - name: Code quality checks
+        run: npm run check
+
+      - name: Run tests
+        run: npm t
 
       - name: Check for real-looking CRNs and SBIs
         uses: DEFRA/fcp-sfd-core/.github/actions/check-synthetic-ids@95f58ade56b2d0dd0f15bdcba6a5f37a54bcc939 # main

@@ -1,3 +1,4 @@
+import { beforeAll, describe, expect, test } from 'vitest'
 import Hapi from '@hapi/hapi'
 import { emulateUpstreamErrors } from '../../../../../src/common/helpers/fail-action.js'
 import { organisation } from '../../../../../src/routes/kits-v1/organisation.js'
@@ -55,7 +56,7 @@ describe('POST /organisation/search', () => {
   })
 
   describe('matching', () => {
-    it.each([
+    test.each([
       ['its SBI', 'SBI', sbi],
       ['its SBI as a number', 'SBI', Number(sbi)],
       ['an additional SBI', 'SBI', additionalSbi],
@@ -87,7 +88,7 @@ describe('POST /organisation/search', () => {
       }
     )
 
-    it.each([
+    test.each([
       ['an SBI with a space', 'SBI', ` ${sbi}`],
       ['the middle of a name', 'BUSINESS_NAME', 'Barn Farm'],
       ['a name with a leading space', 'BUSINESS_NAME', ' Blue Barn Farm'],
@@ -109,7 +110,7 @@ describe('POST /organisation/search', () => {
       }
     )
 
-    it.each([
+    test.each([
       ['VENDOR_NUMBER', '123456'],
       ['TRADER_NUMBER', '654321'],
       ['BUSINESS_NAME', 'blue']
@@ -128,7 +129,7 @@ describe('POST /organisation/search', () => {
       }
     )
 
-    it.each([
+    test.each([
       ['CUSTOMER_REFERENCE', '9100000000'],
       ['PERSONAL_IDENTIFIER', '812345678'],
       ['CUSTOMER_NAME', 'Searchington'],
@@ -152,7 +153,7 @@ describe('POST /organisation/search', () => {
   })
 
   describe('order', () => {
-    it('should sort by name, comparing characters exactly', async () => {
+    test('should sort by name, comparing characters exactly', async () => {
       // arrange / act
       const { result } = await search({
         searchFieldType: 'BUSINESS_NAME',
@@ -166,7 +167,7 @@ describe('POST /organisation/search', () => {
       expect(names).toEqual([...names].sort())
     })
 
-    it('should sort organisations with the same name by id', async () => {
+    test('should sort organisations with the same name by id', async () => {
       // arrange / act
       const { result } = await search({
         searchFieldType: 'BUSINESS_NAME',
@@ -183,7 +184,7 @@ describe('POST /organisation/search', () => {
   })
 
   describe('paging', () => {
-    it.each([
+    test.each([
       ['no limit', {}, 0, 20],
       ['a limit of 0', { limit: 0 }, 0, 20],
       ['a limit over 100', { limit: 101 }, 0, 20],
@@ -223,7 +224,7 @@ describe('POST /organisation/search', () => {
       }
     )
 
-    it('should return an empty page past the end, with its number', async () => {
+    test('should return an empty page past the end, with its number', async () => {
       // arrange / act
       const { result } = await search({
         searchFieldType: 'BUSINESS_POSTCODE',
@@ -242,7 +243,7 @@ describe('POST /organisation/search', () => {
       })
     })
 
-    it.each([
+    test.each([
       ['no paging', {}, [orgId]],
       ['a later page that starts at the end', { offset: 1, limit: 1 }, []]
     ])(
@@ -268,7 +269,7 @@ describe('POST /organisation/search', () => {
       }
     )
 
-    it('should return the second vendor number match on the second page of 1', async () => {
+    test('should return the second vendor number match on the second page of 1', async () => {
       // arrange / act
       const { result } = await search({
         searchFieldType: 'VENDOR_NUMBER',
@@ -284,7 +285,7 @@ describe('POST /organisation/search', () => {
       )
     })
 
-    it.each([
+    test.each([
       ['an SBI nobody has', 'SBI', '899999999', { offset: 1, limit: 1 }],
       ['an SBI', 'SBI', sbi, { offset: 5, limit: 5 }],
       ['a vendor number', 'VENDOR_NUMBER', '123456', { offset: 100 }],
@@ -308,7 +309,7 @@ describe('POST /organisation/search', () => {
       }
     )
 
-    it.each([
+    test.each([
       ['a negative limit', 'BUSINESS_NAME', { limit: -1 }],
       ['a negative page', 'BUSINESS_NAME', { offset: -20, limit: 20 }],
       ['a negative page of a person type', 'CUSTOMER_NAME', { offset: -40 }]
@@ -326,7 +327,7 @@ describe('POST /organisation/search', () => {
   })
 
   describe('phrases', () => {
-    it.each([
+    test.each([
       ['an 8-character SBI', 'SBI', '"81000000"'],
       ['a 1-character name', 'BUSINESS_NAME', '"B"'],
       ['a 4-character postcode', 'BUSINESS_POSTCODE', '"AB12"'],
@@ -349,7 +350,7 @@ describe('POST /organisation/search', () => {
       }
     )
 
-    it.each([
+    test.each([
       ['a negative number SBI', 'SBI', '-12345678'],
       ['a decimal SBI', 'SBI', '12345.678'],
       ['a padded decimal SBI', 'SBI', '1.0000000'],
@@ -369,7 +370,7 @@ describe('POST /organisation/search', () => {
       }
     )
 
-    it.each([
+    test.each([
       ['a business name', 'BUSINESS_NAME', 32766],
       ['a business postcode', 'BUSINESS_POSTCODE', 32767],
       ['a trader number', 'TRADER_NUMBER', 32766]
@@ -396,7 +397,7 @@ describe('POST /organisation/search', () => {
       }
     )
 
-    it.each([
+    test.each([
       ['a null limit', { limit: null }, 20],
       ['a null offset', { offset: null, limit: 5 }, 5],
       ['an empty limit', { limit: '' }, 20],
@@ -421,7 +422,7 @@ describe('POST /organisation/search', () => {
       }
     )
 
-    it('should read a null limit and offset on an SBI search as missing', async () => {
+    test('should read a null limit and offset on an SBI search as missing', async () => {
       // arrange / act
       const { result } = await search({
         searchFieldType: 'SBI',
@@ -434,7 +435,7 @@ describe('POST /organisation/search', () => {
       expect(ids(result)).toEqual([orgId])
     })
 
-    it('should use the last of a repeated field', async () => {
+    test('should use the last of a repeated field', async () => {
       // arrange / act
       const { result } = await searchRaw(
         `{"searchFieldType":"SBI","searchFieldType":"BUSINESS_NAME","primarySearchPhrase":"${sharedPrefix}","limit":5,"limit":7}`
@@ -446,7 +447,7 @@ describe('POST /organisation/search', () => {
       )
     })
 
-    it.each([['SBI'], ['VENDOR_NUMBER'], ['CUSTOMER_NAME']])(
+    test.each([['SBI'], ['VENDOR_NUMBER'], ['CUSTOMER_NAME']])(
       'should not limit a %s phrase',
       async (searchFieldType) => {
         // arrange / act
@@ -460,7 +461,7 @@ describe('POST /organisation/search', () => {
       }
     )
 
-    it.each([
+    test.each([
       ['lowercase', 'sbi'],
       ['padded', ' \tSBI ']
     ])('should accept a %s searchFieldType', async (_, searchFieldType) => {
@@ -476,7 +477,7 @@ describe('POST /organisation/search', () => {
   })
 
   describe('errors', () => {
-    it.each([
+    test.each([
       ['application/json, in any case', 'APPLICATION/JSON'],
       ['application/json with parameters', 'application/json ;x=y'],
       ['any json subtype, in any case', 'Text/Json'],
@@ -497,7 +498,7 @@ describe('POST /organisation/search', () => {
       expect(ids(result)).toEqual([orgId])
     })
 
-    it.each([
+    test.each([
       ['missing', {}],
       ['text/plain', { 'content-type': 'text/plain' }],
       ['a +JSON subtype', { 'content-type': 'application/geo+JSON' }],
@@ -526,7 +527,7 @@ describe('POST /organisation/search', () => {
       }
     )
 
-    it.each([
+    test.each([
       ['broken JSON', '{"searchFieldType":'],
       ['an array', '[]'],
       [
@@ -565,7 +566,7 @@ describe('POST /organisation/search', () => {
       }
     )
 
-    it.each([
+    test.each([
       ['no slash', 'json'],
       ['no type', '/json'],
       ['no subtype', 'application/'],
@@ -588,7 +589,7 @@ describe('POST /organisation/search', () => {
 
     // upstream checks a request in order: content-type, then whether it can map the body, then
     // whether the type and phrase are there, then the phrase's length, then the rest
-    it.each([
+    test.each([
       [
         'a too short phrase and a negative limit',
         '{"searchFieldType":"SBI","primarySearchPhrase":"8999","limit":-1}',
@@ -631,7 +632,7 @@ describe('POST /organisation/search', () => {
       }
     )
 
-    it('should return a 415 before reading a broken body', async () => {
+    test('should return a 415 before reading a broken body', async () => {
       // arrange / act
       const { statusCode } = await searchRaw('{"searchFieldType":', {
         'content-type': 'text/plain'
@@ -641,7 +642,7 @@ describe('POST /organisation/search', () => {
       expect(statusCode).toBe(415)
     })
 
-    it.each([
+    test.each([
       ['an empty body', ''],
       ['a null body', 'null'],
       ['an empty object', '{}'],

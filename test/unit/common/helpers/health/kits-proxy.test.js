@@ -1,3 +1,4 @@
+import { afterEach, describe, expect, test, vi } from 'vitest'
 import { config } from '../../../../../src/config.js'
 import {
   validateKitsProxyConfig,

@@ -1,4 +1,4 @@
-function coerceType(type, value) {
+function coerceType (type, value) {
   switch (type) {
     case 'string':
       return String(value)

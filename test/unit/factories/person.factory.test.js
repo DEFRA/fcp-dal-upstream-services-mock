@@ -1,3 +1,4 @@
+import { describe, expect, test } from 'vitest'
 import {
   crnToPersonId,
   digitalContactPartyIdToPersonId,
@@ -18,7 +19,7 @@ const createAndRetrievePerson = (payload) =>
 
 describe('person.factory', () => {
   describe('createPerson', () => {
-    it('returns the new CRN as a 10-digit string', () => {
+    test('returns the new CRN as a 10-digit string', () => {
       const crn = createPerson()
 
       expect(crn).toEqual(expect.stringMatching(/^\d{10}$/))
@@ -26,7 +27,7 @@ describe('person.factory', () => {
       expect(Number(crn)).toBeGreaterThanOrEqual(9000000000)
     })
 
-    it('allocates a person ID and CRN that do not collide with static lookup data', () => {
+    test('allocates a person ID and CRN that do not collide with static lookup data', () => {
       const existingIds = Object.keys(staticPersonData)
       const existingCrns = Object.values(staticPersonData).map(({ crn }) => crn)
 
@@ -39,7 +40,7 @@ describe('person.factory', () => {
       expect(staticPersonData[personId].crn).toBe(crn)
     })
 
-    it('allocates distinct IDs and CRNs for each person', () => {
+    test('allocates distinct IDs and CRNs for each person', () => {
       const first = createAndRetrievePerson()
       const second = createAndRetrievePerson()
 
@@ -49,7 +50,7 @@ describe('person.factory', () => {
       )
     })
 
-    it('keeps generated identifiers while applying the supplied person details', () => {
+    test('keeps generated identifiers while applying the supplied person details', () => {
       const crn = createPerson({
         id: 1,
         customerReferenceNumber: '9000000001',
@@ -70,7 +71,7 @@ describe('person.factory', () => {
       expect(person.customerReferenceNumber).not.toBe('9000000001')
     })
 
-    it('coerces payload fields and ignores fields outside the update schema', () => {
+    test('coerces payload fields and ignores fields outside the update schema', () => {
       const person = createAndRetrievePerson({
         firstName: 'New',
         lastName: 123,
@@ -82,7 +83,7 @@ describe('person.factory', () => {
       expect(person.privileges).toEqual([])
     })
 
-    it('does not generate random data for fields missing from the payload', () => {
+    test('does not generate random data for fields missing from the payload', () => {
       const person = createAndRetrievePerson({
         firstName: 'New',
         address: { city: 'Leeds' }
@@ -106,7 +107,7 @@ describe('person.factory', () => {
       )
     })
 
-    it('gives the created address a null addressTypeId that the payload cannot set', () => {
+    test('gives the created address a null addressTypeId that the payload cannot set', () => {
       const person = createAndRetrievePerson({
         firstName: 'New',
         address: { city: 'Leeds', addressTypeId: 'injected' }
@@ -115,7 +116,7 @@ describe('person.factory', () => {
       expect(person.address).toHaveProperty('addressTypeId', null)
     })
 
-    it('starts every created person unlocked, active, confirmed and with an unvalidated email', () => {
+    test('starts every created person unlocked, active, confirmed and with an unvalidated email', () => {
       const people = Array.from({ length: 20 }, () => createAndRetrievePerson())
 
       people.forEach((person) => {
@@ -130,7 +131,7 @@ describe('person.factory', () => {
       })
     })
 
-    it('does not let the payload set the account flags', () => {
+    test('does not let the payload set the account flags', () => {
       const person = createAndRetrievePerson({
         firstName: 'New',
         lastName: 'Person',
@@ -150,7 +151,7 @@ describe('person.factory', () => {
       )
     })
 
-    it('indexes the created person for retrieval, CRN searches, and organisation links', () => {
+    test('indexes the created person for retrieval, CRN searches, and organisation links', () => {
       const crn = createPerson()
       const personId = crnToPersonId[crn]
       const person = retrievePerson(personId)
@@ -160,7 +161,7 @@ describe('person.factory', () => {
       expect(personIdToOrgIds[personId]).toEqual([])
     })
 
-    it('registers a digital contact party for a person created with an email', () => {
+    test('registers a digital contact party for a person created with an email', () => {
       const person = createAndRetrievePerson({
         email: 'new.person@example.com'
       })
@@ -172,7 +173,7 @@ describe('person.factory', () => {
       )
     })
 
-    it('does not register a digital contact party for a person created without an email', () => {
+    test('does not register a digital contact party for a person created without an email', () => {
       const person = createAndRetrievePerson({ email: null })
 
       expect(personIdToDigitalContactPartyId[person.id]).toBeUndefined()
@@ -180,7 +181,7 @@ describe('person.factory', () => {
   })
 
   describe('updatePerson', () => {
-    it('registers a digital contact party when an email is added', () => {
+    test('registers a digital contact party when an email is added', () => {
       const person = createAndRetrievePerson()
 
       updatePerson(person.id, { email: 'added@example.com' })
@@ -192,7 +193,7 @@ describe('person.factory', () => {
       )
     })
 
-    it('keeps the same digital contact party when the email changes', () => {
+    test('keeps the same digital contact party when the email changes', () => {
       const person = createAndRetrievePerson({ email: 'before@example.com' })
       const digitalContactPartyId = personIdToDigitalContactPartyId[person.id]
 
@@ -203,7 +204,7 @@ describe('person.factory', () => {
       )
     })
 
-    it('does not register a digital contact party when the email is cleared', () => {
+    test('does not register a digital contact party when the email is cleared', () => {
       const person = createAndRetrievePerson()
 
       updatePerson(person.id, { email: null })
@@ -224,7 +225,7 @@ describe('person.factory', () => {
 
     // The DoB edge case people in id-lookups.js, with the London calendar day each dateOfBirth
     // falls on (1969 was during British Standard Time, when the UK stayed on GMT+1 all year)
-    it.each([
+    test.each([
       [9000010, 'midsummer, midnight UTC', '2000-06-30'],
       [9000011, 'midsummer, midnight UTC', '1950-06-01'],
       [9000012, 'midwinter, midnight UTC', '2000-01-01'],
@@ -257,7 +258,7 @@ describe('person.factory', () => {
     ])('for person %s, born %s', (personId, _, calendarDay, londonOffset) => {
       const midnightLondon = Date.parse(calendarDay) - londonOffset * hour
 
-      it.each([
+      test.each([
         ['midnight London time on the day', midnightLondon, true],
         [
           'a millisecond before midnight London time the day after',
@@ -285,7 +286,7 @@ describe('person.factory', () => {
       })
     })
 
-    it('does not match the person against themselves', () => {
+    test('does not match the person against themselves', () => {
       const { dateOfBirth } = retrievePerson(9000010)
       expect(
         findDuplicatePerson({ ...detailsOf(9000010), id: 9000010, dateOfBirth })
@@ -293,11 +294,11 @@ describe('person.factory', () => {
       ).not.toBe(9000010)
     })
 
-    it('does not match a person with a dateOfBirth when none is given', () => {
+    test('does not match a person with a dateOfBirth when none is given', () => {
       expect(findDuplicatePerson(detailsOf(9000010))?.id).not.toBe(9000010)
     })
 
-    it.each([
+    test.each([
       ['an unparseable string', 'not a date'],
       ['an empty string', ''],
       ['NaN', Number.NaN],

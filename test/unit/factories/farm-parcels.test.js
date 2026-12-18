@@ -1,3 +1,4 @@
+import { describe, expect, test } from 'vitest'
 import { generateFarmParcelGeometries } from '../../../src/factories/land/farm-parcels.js'
 import {
   areaHectares,
@@ -18,7 +19,7 @@ const pointInRing = ([x, y], ring) => {
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
     const [xi, yi] = ring[i]
     const [xj, yj] = ring[j]
-    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) {
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) {
       inside = !inside
     }
   }

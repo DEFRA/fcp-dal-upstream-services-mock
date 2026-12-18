@@ -37,8 +37,8 @@ export const permissions = [
         module.toUpperCase() === 'CUST_SS_PORTAL'
           ? retrieveAuthorisationByFunction(orgId, requested)
           : Object.fromEntries(
-              requested.map((functionName) => [functionName, false])
-            )
+            requested.map((functionName) => [functionName, false])
+          )
 
       return h.response({ ...responseWrapper, data })
     }
