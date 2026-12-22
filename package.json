@@ -53,7 +53,7 @@
     "@redocly/cli": "2.93.0",
     "@vitest/coverage-v8": "5.1.2",
     "@vitest/eslint-plugin": "1.6.28",
-    "dotenv-cli": "10.0.0",
+    "dotenv-cli": "11.1.0",
     "eslint": "10.17.0",
     "fcp-sfd-core": "github:DEFRA/fcp-sfd-core#95f58ade56b2d0dd0f15bdcba6a5f37a54bcc939",
     "got": "16.3.2",
