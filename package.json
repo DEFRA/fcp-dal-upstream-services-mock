@@ -56,7 +56,7 @@
     "dotenv-cli": "10.0.0",
     "eslint": "10.16.0",
     "fcp-sfd-core": "github:DEFRA/fcp-sfd-core#95f58ade56b2d0dd0f15bdcba6a5f37a54bcc939",
-    "got": "15.1.0",
+    "got": "16.3.2",
     "husky": "9.1.7",
     "knip": "6.55.0",
     "neostandard": "0.14.2",
