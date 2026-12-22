@@ -709,6 +709,33 @@ describe('Authorisation create & update (Ticket #29)', () => {
         expect(body).toBe(`Unrecognized field "x" in ${where}`)
       }
     )
+
+    it.each([
+      ['body', { personRoles: [], personPrivileges: [], '': null }],
+      [
+        'personRoles',
+        { personRoles: [{ ...role, '': null }], personPrivileges: [] }
+      ],
+      [
+        'personPrivileges',
+        { personRoles: [], personPrivileges: [{ ...privilege, '': null }] }
+      ]
+    ])(
+      'should reject a field with an empty name in %s',
+      async (where, payload) => {
+        // arrange / act
+        const { statusCode, payload: body } = await mockServer.inject({
+          method: 'PUT',
+          url: urls.PUT,
+          headers: { authorization: 'Bearer token' },
+          payload
+        })
+
+        // assert
+        expect(statusCode).toBe(400)
+        expect(body).toBe(`Unrecognized field "" in ${where}`)
+      }
+    )
   })
 
   describe('privilege names', () => {

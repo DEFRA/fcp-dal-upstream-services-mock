@@ -301,3 +301,22 @@ describe('POST /external-auth/email-validation/validate-email', () => {
     expect(result).toEqual(notFoundBody)
   })
 })
+
+describe('malformed JSON', () => {
+  it.each([saveUrl, validateUrl])('returns 400 from %s', async (url) => {
+    // arrange / act
+    const { statusCode, payload } = await server.inject({
+      method: 'POST',
+      url,
+      headers: { 'content-type': 'application/json' },
+      payload: '{"a":'
+    })
+
+    // assert
+    expect(statusCode).toBe(400)
+    expect(JSON.parse(payload)).toEqual({
+      code: 400,
+      message: 'HTTP 400 Bad Request'
+    })
+  })
+})

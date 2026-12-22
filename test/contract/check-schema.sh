@@ -549,6 +549,9 @@ if [ -n "${missing_person_mutations}" ]; then
     | tee ./tmp/missing-person-schema.json > /dev/null
 fi
 
+# use the same schemathesis version as the contract tests against the mock
+schemathesis_image=$( yq '.services.contract-tests.image' "${baseDir}/compose.yml" )
+
 # run schemathesis tests
 if [ "${gateway}" = "kits-internal" ]; then # KITS internal gateway
   # the developer API key is only needed for the default (ephemeral) URL
@@ -606,7 +609,7 @@ if [ "${gateway}" = "kits-internal" ]; then # KITS internal gateway
         -e CONTRACT_MISSING_PERSON_ID \
         -e PERSON_SEARCH_EXPECTED \
         -e ORG_SEARCH_EXPECTED \
-        schemathesis/schemathesis:stable \
+        "${schemathesis_image}" \
           --config-file /tmp/schemathesis.toml \
           "${run_options[@]}"
     fi
@@ -670,7 +673,7 @@ elif [ "${gateway}" = "kits-external" ]; then # KITS EXTERNAL gateway
   docker run --rm --network=host --pull always \
     -v ${baseDir}/tmp:/tmp \
     -v ${baseDir}/schemathesis.toml:/tmp/schemathesis.toml:ro \
-    schemathesis/schemathesis:stable \
+    "${schemathesis_image}" \
       --config-file /tmp/schemathesis.toml \
       run /tmp/schema.json \
         --header "x-api-key: ${CDP_API_KEY}" \
@@ -705,7 +708,7 @@ else # hitachi
 
   docker run --rm --network=host --pull always \
     -v ${baseDir}/tmp:/tmp \
-    schemathesis/schemathesis:stable \
+    "${schemathesis_image}" \
       run /tmp/schema.json \
         --exclude-checks=unsupported_method,not_a_server_error \
         --header "Authorization: Bearer ${HITACHI_TOKEN}" \
