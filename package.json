@@ -50,7 +50,7 @@
     "undici": "7.30.1"
   },
   "devDependencies": {
-    "@redocly/cli": "2.90.0",
+    "@redocly/cli": "2.93.0",
     "@vitest/coverage-v8": "5.1.2",
     "@vitest/eslint-plugin": "1.6.28",
     "dotenv-cli": "10.0.0",
