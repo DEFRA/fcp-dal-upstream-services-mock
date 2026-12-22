@@ -1,7 +1,7 @@
 services:
   contract-tests:
     # NOTE: check-schema.sh reads this image too, so the mock and upstream are tested with the same version
-    image: schemathesis/schemathesis:v4.35.3
+    image: schemathesis/schemathesis:v4.36.1
     entrypoint: sh
     environment:
       SCHEMATHESIS_HOOKS: hooks
