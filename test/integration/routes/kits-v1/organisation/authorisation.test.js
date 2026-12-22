@@ -1,4 +1,4 @@
-import { describe, it, beforeAll, beforeEach, afterAll, expect } from 'vitest'
+import { describe, beforeAll, beforeEach, afterAll, expect, test } from 'vitest'
 
 describe('Authorisation create & update (Ticket #29)', () => {
   let mockServer
@@ -31,7 +31,7 @@ describe('Authorisation create & update (Ticket #29)', () => {
     ]
   }
 
-  it('POST should create an authorisation when the person is not already linked', async () => {
+  test('POST should create an authorisation when the person is not already linked', async () => {
     // 22222220 exists but is only a customer of org 222222222 (sfd-id-check: allow)
     const { statusCode, payload } = await mockServer.inject({
       method: 'POST',
@@ -44,7 +44,7 @@ describe('Authorisation create & update (Ticket #29)', () => {
     expect(body).toEqual({ data: null, success: true, errorString: null })
   })
 
-  it('POST should return 409 when the person is already authorised on the organisation', async () => {
+  test('POST should return 409 when the person is already authorised on the organisation', async () => {
     const { statusCode, payload } = await mockServer.inject({
       method: 'POST',
       url: '/extapi/SitiAgriApi/authorisation/organisation/111111111/authorisation', // sfd-id-check: allow - organisation ID
@@ -88,7 +88,7 @@ describe('Authorisation create & update (Ticket #29)', () => {
     ]
   }
 
-  it('PUT should update an existing authorisation when called without email header', async () => {
+  test('PUT should update an existing authorisation when called without email header', async () => {
     const { statusCode, payload } = await mockServer.inject({
       method: 'PUT',
       url: '/extapi/SitiAgriApi/authorisation/organisation/111111111/authorisation/person/11111111', // sfd-id-check: allow - organisation ID
@@ -100,7 +100,7 @@ describe('Authorisation create & update (Ticket #29)', () => {
     expect(body).toEqual({ data: null, success: true, errorString: null })
   })
 
-  it('PUT should succeed and be idempotent when the same payload is submitted again', async () => {
+  test('PUT should succeed and be idempotent when the same payload is submitted again', async () => {
     // 22222222 is NOT initially linked to org 111111111 — guaranteed clean start (sfd-id-check: allow)
     const payload = {
       personRoles: [{ role: 'Agent', personId: 22222222 }],
@@ -159,7 +159,7 @@ describe('Authorisation create & update (Ticket #29)', () => {
         payload: createPayload
       })
 
-    it.each([
+    test.each([
       '-1',
       '+1',
       '1.0',
@@ -176,7 +176,7 @@ describe('Authorisation create & update (Ticket #29)', () => {
       }
     )
 
-    it.each(['0', '01', '9223372036854775807', '9'.repeat(20)])(
+    test.each(['0', '01', '9223372036854775807', '9'.repeat(20)])(
       'POST should accept orgId %s past validation error and return unknown organisation instead',
       async (orgId) => {
         const { statusCode, payload } = await postTo(orgId)
@@ -185,7 +185,7 @@ describe('Authorisation create & update (Ticket #29)', () => {
       }
     )
 
-    it('POST should ignore leading zeros in orgId', async () => {
+    test('POST should ignore leading zeros in orgId', async () => {
       // as upstream, 0111111111 is org 111111111, on which 11111111 is already authorised (sfd-id-check: allow)
       const { statusCode, payload } = await mockServer.inject({
         method: 'POST',
@@ -202,7 +202,7 @@ describe('Authorisation create & update (Ticket #29)', () => {
       expect(JSON.parse(payload).errorString).toBe('Relation already exists')
     })
 
-    it('POST and PUT should store a leading-zero orgId and string personId as one authorisation', async () => {
+    test('POST and PUT should store a leading-zero orgId and string personId as one authorisation', async () => {
       const authorise = (method, url, privilegeNames) =>
         mockServer.inject({
           method,
@@ -241,7 +241,7 @@ describe('Authorisation create & update (Ticket #29)', () => {
       ])
     })
 
-    it('PUT should return the upstream 403 HTML when orgId is invalid', async () => {
+    test('PUT should return the upstream 403 HTML when orgId is invalid', async () => {
       const { statusCode, payload } = await mockServer.inject({
         method: 'PUT',
         url: '/extapi/SitiAgriApi/authorisation/organisation/-1/authorisation/person/11111111',
@@ -252,7 +252,7 @@ describe('Authorisation create & update (Ticket #29)', () => {
       expect(payload).toContain('Request forbidden by administrative rules.')
     })
 
-    it.each(['abc', 'null,null'])(
+    test.each(['abc', 'null,null'])(
       'PUT should return the HTML 404 page when personId is %s',
       async (personId) => {
         const { statusCode, headers, payload } = await mockServer.inject({
@@ -267,7 +267,7 @@ describe('Authorisation create & update (Ticket #29)', () => {
       }
     )
 
-    /* sfd-id-check: allow - person ID */ it.each(['+11111111', '0011111111'])(
+    /* sfd-id-check: allow - person ID */ test.each(['+11111111', '0011111111'])(
       'PUT should ignore leading zeros and plus sign in person id (personId %s)',
       async (personId) => {
         const { statusCode } = await mockServer.inject({
@@ -280,7 +280,7 @@ describe('Authorisation create & update (Ticket #29)', () => {
       }
     )
 
-    it.each(['-1', '0'])(
+    test.each(['-1', '0'])(
       'PUT should return 404 when personId is %s',
       async (personId) => {
         const { statusCode } = await mockServer.inject({
@@ -303,7 +303,7 @@ describe('Authorisation create & update (Ticket #29)', () => {
         payload
       })
 
-    it.each([
+    test.each([
       [
         'personRoles',
         {
@@ -337,7 +337,7 @@ describe('Authorisation create & update (Ticket #29)', () => {
       }
     )
 
-    it('should return 404 Organisation not found when the org does not exist', async () => {
+    test('should return 404 Organisation not found when the org does not exist', async () => {
       const { statusCode, payload: body } = await put(
         0,
         11111111,
@@ -384,21 +384,21 @@ describe('Authorisation create & update (Ticket #29)', () => {
       return JSON.parse(payload)._data.map(({ id }) => Number(id))
     }
 
-    it('should link a person who is not yet authorised on the organisation', async () => {
+    test('should link a person who is not yet authorised on the organisation', async () => {
       expect(await customerIds()).not.toContain(22222223)
       const { statusCode } = await put(linkPayload)
       expect(statusCode).toBe(200)
       expect(await customerIds()).toContain(22222223)
     })
 
-    it('should return 400 and not unlink when the arrays are omitted', async () => {
+    test('should return 400 and not unlink when the arrays are omitted', async () => {
       const { statusCode, payload } = await put({})
       expect(statusCode).toBe(400)
       expect(JSON.parse(payload)).toEqual(upstreamError)
       expect(await customerIds()).toContain(22222223)
     })
 
-    it('should unlink when personRoles and personPrivileges are both empty', async () => {
+    test('should unlink when personRoles and personPrivileges are both empty', async () => {
       const { statusCode, payload } = await put({
         personRoles: [],
         personPrivileges: []
@@ -424,7 +424,7 @@ describe('Authorisation create & update (Ticket #29)', () => {
     const putUrl = '111111111/authorisation/person/11111111' // sfd-id-check: allow - organisation ID
     const postUrl = '111111111/authorisation' // sfd-id-check: allow - organisation ID
 
-    it.each([
+    test.each([
       ['PUT', putUrl, undefined],
       [
         'PUT',
@@ -458,7 +458,7 @@ describe('Authorisation create & update (Ticket #29)', () => {
       }
     )
 
-    it.each([[{}], [{ personRoles: [] }], [{ personPrivileges: [] }]])(
+    test.each([[{}], [{ personRoles: [] }], [{ personPrivileges: [] }]])(
       'PUT with payload %j should return 400',
       async (payload) => {
         const { statusCode, payload: body } = await inject(
@@ -471,7 +471,7 @@ describe('Authorisation create & update (Ticket #29)', () => {
       }
     )
 
-    it('PUT should check the person exists before the payload', async () => {
+    test('PUT should check the person exists before the payload', async () => {
       const { statusCode, payload } = await inject(
         'PUT',
         '111111111/authorisation/person/1', // sfd-id-check: allow - organisation ID
@@ -502,7 +502,7 @@ describe('Authorisation create & update (Ticket #29)', () => {
         .map(({ role, privileges }) => ({ role, privileges }))
     }
 
-    it('should return 409 when personRoles repeats an entry', async () => {
+    test('should return 409 when personRoles repeats an entry', async () => {
       const { statusCode, payload } = await put({
         personRoles: [
           { role: 'Agent', personId: 11111111 },
@@ -518,7 +518,7 @@ describe('Authorisation create & update (Ticket #29)', () => {
       })
     })
 
-    it('should link the person once per role, each with the combined privileges', async () => {
+    test('should link the person once per role, each with the combined privileges', async () => {
       const { statusCode } = await put({
         personRoles: [
           { role: 'Agent', personId: 11111111 },
@@ -546,7 +546,7 @@ describe('Authorisation create & update (Ticket #29)', () => {
       ])
     })
 
-    it('should replace the roles with those sent', async () => {
+    test('should replace the roles with those sent', async () => {
       const { statusCode } = await put({
         personRoles: [{ role: 'Agent', personId: 11111111 }],
         personPrivileges: [
@@ -573,7 +573,7 @@ describe('Authorisation create & update (Ticket #29)', () => {
       personPrivileges: [{ personId, privilegeNames }]
     })
 
-    it('should return 404 Person not found before checking the organisation', async () => {
+    test('should return 404 Person not found before checking the organisation', async () => {
       const { statusCode, payload } = await post(
         0,
         bodyForPerson(1, ['Agent'], [])
@@ -586,7 +586,7 @@ describe('Authorisation create & update (Ticket #29)', () => {
       })
     })
 
-    it('should return 404 Organisation not found for a known person', async () => {
+    test('should return 404 Organisation not found for a known person', async () => {
       const { statusCode, payload } = await post(
         0,
         bodyForPerson(22222224, ['Agent'], [])
@@ -599,7 +599,7 @@ describe('Authorisation create & update (Ticket #29)', () => {
       })
     })
 
-    it('should return 409 when personRoles repeats an entry', async () => {
+    test('should return 409 when personRoles repeats an entry', async () => {
       const { statusCode } = await post(
         111111111, // sfd-id-check: allow - organisation ID
         bodyForPerson(22222224, ['Agent', 'Agent'], [])
@@ -607,7 +607,7 @@ describe('Authorisation create & update (Ticket #29)', () => {
       expect(statusCode).toBe(409)
     })
 
-    it('should link the person once per role, each with the combined privileges', async () => {
+    test('should link the person once per role, each with the combined privileges', async () => {
       const orgId = 111111111 // sfd-id-check: allow - organisation ID
       const { statusCode } = await post(orgId, {
         ...bodyForPerson(22222224, ['Agent', 'Helper'], ['Amend - land']),
@@ -637,7 +637,7 @@ describe('Authorisation create & update (Ticket #29)', () => {
       ])
     })
 
-    it.each([
+    test.each([
       [
         'personRoles',
         {
@@ -673,7 +673,7 @@ describe('Authorisation create & update (Ticket #29)', () => {
     const role = { role: 'Agent', personId: 11111111 }
     const privilege = { personId: 11111111, privilegeNames: ['Amend - land'] }
 
-    it.each(
+    test.each(
       ['POST', 'PUT'].flatMap((method) => [
         [
           method,
@@ -710,7 +710,7 @@ describe('Authorisation create & update (Ticket #29)', () => {
       }
     )
 
-    it.each([
+    test.each([
       ['body', { personRoles: [], personPrivileges: [], '': null }],
       [
         'personRoles',
@@ -758,7 +758,7 @@ describe('Authorisation create & update (Ticket #29)', () => {
         .privileges
     }
 
-    it.each([
+    test.each([
       [
         'adds the "- SA" counterpart of each scheme privilege',
         [
@@ -818,7 +818,7 @@ describe('Authorisation create & update (Ticket #29)', () => {
       expect(await privileges()).toEqual(stored)
     })
 
-    it('should return 500 and change nothing for an unknown privilege', async () => {
+    test('should return 500 and change nothing for an unknown privilege', async () => {
       await put(['View - business'])
       const { statusCode, payload } = await put(['Not a privilege'])
       expect(statusCode).toBe(500)
@@ -853,7 +853,7 @@ describe('Authorisation create & update (Ticket #29)', () => {
       ['empty', { role: '' }]
     ]
 
-    it.each(missingRoles)(
+    test.each(missingRoles)(
       'POST should return 500 and not link the person when the role is %s',
       async (_, roleEntry) => {
         // 22222226 exists but is only a customer of org 222222222 (sfd-id-check: allow)
@@ -869,7 +869,7 @@ describe('Authorisation create & update (Ticket #29)', () => {
       }
     )
 
-    it('POST should report a missing role before an existing link', async () => {
+    test('POST should report a missing role before an existing link', async () => {
       const { statusCode } = await authorise(
         'POST',
         'authorisation',
@@ -879,7 +879,7 @@ describe('Authorisation create & update (Ticket #29)', () => {
       expect(statusCode).toBe(500)
     })
 
-    it.each(missingRoles)(
+    test.each(missingRoles)(
       'PUT should return 500 and keep the existing roles when the role is %s',
       async (_, roleEntry) => {
         const path = 'authorisation/person/22222227'
@@ -891,7 +891,7 @@ describe('Authorisation create & update (Ticket #29)', () => {
       }
     )
 
-    it('should accept a role name it cannot check against upstream', async () => {
+    test('should accept a role name it cannot check against upstream', async () => {
       const { statusCode } = await authorise(
         'POST',
         'authorisation',
@@ -968,7 +968,7 @@ describe('Authorisation create & update (Ticket #29)', () => {
       await put(22222229, ['Agent'], ['View - business', 'Submit - bps'])
     })
 
-    it('should remove a role, keeping the others and the privileges', async () => {
+    test('should remove a role, keeping the others and the privileges', async () => {
       const { statusCode, payload } = await remove({
         personRoles: [{ role: 'Business Partner', personId: 22222221 }],
         personPrivileges: []
@@ -981,7 +981,7 @@ describe('Authorisation create & update (Ticket #29)', () => {
       })
     })
 
-    it('should unlink the person when their last role is removed', async () => {
+    test('should unlink the person when their last role is removed', async () => {
       const { statusCode } = await remove({
         personRoles: [
           { role: 'Agent', personId: 22222221 },
@@ -993,7 +993,7 @@ describe('Authorisation create & update (Ticket #29)', () => {
       expect(await authorisation(22222221)).toEqual(unlinked)
     })
 
-    it('should remove only the privileges when personRoles is empty', async () => {
+    test('should remove only the privileges when personRoles is empty', async () => {
       const { statusCode } = await remove({
         personRoles: [],
         personPrivileges: [
@@ -1007,7 +1007,7 @@ describe('Authorisation create & update (Ticket #29)', () => {
       })
     })
 
-    it('should remove different roles and privileges for different people', async () => {
+    test('should remove different roles and privileges for different people', async () => {
       const { statusCode } = await remove({
         personRoles: [
           { role: 'Agent', personId: 22222221 },
@@ -1025,7 +1025,7 @@ describe('Authorisation create & update (Ticket #29)', () => {
       expect(await authorisation(22222229)).toEqual(unlinked)
     })
 
-    it('should match a personId sent as a string', async () => {
+    test('should match a personId sent as a string', async () => {
       const { statusCode } = await remove({
         personRoles: [{ role: 'Business Partner', personId: '22222221' }],
         personPrivileges: [
@@ -1039,7 +1039,7 @@ describe('Authorisation create & update (Ticket #29)', () => {
       })
     })
 
-    it.each([
+    test.each([
       [
         'a privilege the person does not hold',
         [{ personId: 22222221, privilegeNames: ['View - land'] }]
@@ -1058,7 +1058,7 @@ describe('Authorisation create & update (Ticket #29)', () => {
       }
     )
 
-    it('should return 404 and change nothing for a role the person does not have', async () => {
+    test('should return 404 and change nothing for a role the person does not have', async () => {
       const { statusCode, payload } = await remove({
         personRoles: [{ role: 'Business Partner', personId: 22222229 }],
         personPrivileges: []
@@ -1068,7 +1068,7 @@ describe('Authorisation create & update (Ticket #29)', () => {
       expect(await authorisation(22222229)).toEqual(initial[22222229])
     })
 
-    it('should return 404 and change no one when any person lacks the role', async () => {
+    test('should return 404 and change no one when any person lacks the role', async () => {
       const { statusCode, payload } = await remove({
         personRoles: [
           { role: 'Business Partner', personId: 22222221 },
@@ -1084,7 +1084,7 @@ describe('Authorisation create & update (Ticket #29)', () => {
       expect(await authorisation(22222229)).toEqual(initial[22222229])
     })
 
-    it('should return 404 for a person not linked to the organisation', async () => {
+    test('should return 404 for a person not linked to the organisation', async () => {
       await remove({
         personRoles: [{ role: 'Agent', personId: 22222229 }],
         personPrivileges: []
@@ -1097,7 +1097,7 @@ describe('Authorisation create & update (Ticket #29)', () => {
       expect(JSON.parse(payload)).toEqual(entityNotFound)
     })
 
-    it('should return 500 and change nothing for an unknown privilege', async () => {
+    test('should return 500 and change nothing for an unknown privilege', async () => {
       const { statusCode, payload } = await remove({
         personRoles: [],
         personPrivileges: [
@@ -1109,14 +1109,14 @@ describe('Authorisation create & update (Ticket #29)', () => {
       expect(await authorisation(22222221)).toEqual(initial[22222221])
     })
 
-    it('should return 400 when the arrays are omitted', async () => {
+    test('should return 400 when the arrays are omitted', async () => {
       const { statusCode, payload } = await remove({})
       expect(statusCode).toBe(400)
       expect(JSON.parse(payload)).toEqual(upstreamError)
       expect(await authorisation(22222221)).toEqual(initial[22222221])
     })
 
-    it('should return 404 Person not found for an unknown person', async () => {
+    test('should return 404 Person not found for an unknown person', async () => {
       const { statusCode, payload } = await remove({
         personRoles: [{ role: 'Agent', personId: 999999999 }], // sfd-id-check: allow - person ID
         personPrivileges: []
@@ -1129,7 +1129,7 @@ describe('Authorisation create & update (Ticket #29)', () => {
       })
     })
 
-    it('should return 404 Organisation not found when the org does not exist', async () => {
+    test('should return 404 Organisation not found when the org does not exist', async () => {
       const { statusCode, payload } = await remove(
         {
           personRoles: [{ role: 'Agent', personId: 22222221 }],

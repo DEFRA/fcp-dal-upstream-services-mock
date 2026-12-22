@@ -944,7 +944,7 @@ const businessDetailsLookupEntries = {
  * address: minimalMandatoryAddress) into each entry here. Entries that omit address get the
  * default; entries that set address (e.g. addressTownEmpty, address1 too long) override it.
  */
-export const sfdBusinessDetailsLookup = Object.fromEntries(
+const sfdBusinessDetailsLookup = Object.fromEntries(
   Object.entries(businessDetailsLookupEntries).map(([id, entry]) => [
     id,
     { ...defaultBusinessDetailsOverride, ...entry }

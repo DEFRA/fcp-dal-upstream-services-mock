@@ -206,8 +206,7 @@ if (config.get('tls.key') || config.get('tls.cert')) {
     key: config.get('tls.key') && decodeBase64Config(config.get('tls.key')),
     cert: config.get('tls.cert') && decodeBase64Config(config.get('tls.cert'))
   }
-  if (config.get('tls.ca'))
-    config.decodedTLS.ca = decodeBase64Config(config.get('tls.ca'))
+  if (config.get('tls.ca')) { config.decodedTLS.ca = decodeBase64Config(config.get('tls.ca')) }
 }
 
 config.decodedKitsMTLS = {

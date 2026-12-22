@@ -1,3 +1,4 @@
+import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
 import * as https from 'node:https'
 
 vi.mock('node:https', async (importOriginal) => {

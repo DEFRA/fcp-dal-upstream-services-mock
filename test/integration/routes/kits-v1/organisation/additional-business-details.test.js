@@ -1,3 +1,4 @@
+import { beforeAll, beforeEach, describe, expect, test } from 'vitest'
 import Hapi from '@hapi/hapi'
 import { emulateUpstreamErrors } from '../../../../../src/common/helpers/fail-action.js'
 import { organisation } from '../../../../../src/routes/kits-v1/organisation.js'
@@ -34,7 +35,7 @@ describe('PUT /organisation/{organisationId}/additional-business-details', () =>
   })
   beforeEach(() => put(body))
 
-  it('should update the additional details, with no response body', async () => {
+  test('should update the additional details, with no response body', async () => {
     // arrange
     const before = await get()
 
@@ -54,7 +55,7 @@ describe('PUT /organisation/{organisationId}/additional-business-details', () =>
     })
   })
 
-  it('should accept an organisation as returned by GET', async () => {
+  test('should accept an organisation as returned by GET', async () => {
     // arrange
     const before = await get()
 
@@ -66,7 +67,7 @@ describe('PUT /organisation/{organisationId}/additional-business-details', () =>
     expect(await get()).toEqual(before)
   })
 
-  it.each([
+  test.each([
     ['left out', undefined],
     ['null', null]
   ])('should clear the numbers and date when %s', async (_, value) => {
@@ -90,7 +91,7 @@ describe('PUT /organisation/{organisationId}/additional-business-details', () =>
     })
   })
 
-  it('should clear a registration number when empty', async () => {
+  test('should clear a registration number when empty', async () => {
     // arrange / act
     const { statusCode } = await put({
       ...body,
@@ -102,7 +103,7 @@ describe('PUT /organisation/{organisationId}/additional-business-details', () =>
     expect((await get()).companiesHouseRegistrationNumber).toBeNull()
   })
 
-  it.each([
+  test.each([
     [
       'a numeric registration number',
       { companiesHouseRegistrationNumber: 12345678 },
@@ -137,7 +138,7 @@ describe('PUT /organisation/{organisationId}/additional-business-details', () =>
     expect(await get()).toMatchObject(expected)
   })
 
-  it.each([
+  test.each([
     [400, 'no business type', { businessType: undefined }],
     [400, 'no legal status', { legalStatus: undefined }],
     [400, 'a null business type', { businessType: null }],
@@ -173,7 +174,7 @@ describe('PUT /organisation/{organisationId}/additional-business-details', () =>
     expect(await get()).toEqual(before)
   })
 
-  it.each([
+  test.each([
     ['an empty body', ''],
     ['an empty object', '{}'],
     ['an array', '[]'],
@@ -187,7 +188,7 @@ describe('PUT /organisation/{organisationId}/additional-business-details', () =>
     expect(statusCode).toBe(400)
   })
 
-  it.each([
+  test.each([
     [403, 'a non-numeric id', 'abc'],
     [403, 'a negative id', '-1'],
     [403, 'a decimal id', '1.5'],

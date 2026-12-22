@@ -1,4 +1,4 @@
-ARG PARENT_VERSION=3.2.8-node24.22.3
+ARG PARENT_VERSION=3.2.13-node24.24.0
 ARG PORT=3100
 ARG PORT_DEBUG=9229
 
@@ -13,7 +13,7 @@ EXPOSE ${PORT} ${PORT_DEBUG}
 
 COPY --chown=node:node package*.json ./
 COPY --chown=node:node .npmrc ./
-RUN npm install
+RUN npm ci --ignore-scripts
 COPY --chown=node:node src ./src
 
 CMD [ "./node_modules/.bin/nodemon", "--ext", "js,json", "--legacy-watch", "./src" ]
@@ -31,7 +31,7 @@ USER node
 COPY package*.json ./
 COPY .npmrc ./
 
-RUN npm ci --omit=dev
+RUN npm ci --ignore-scripts --omit=dev
 
 COPY src ./src
 

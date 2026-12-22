@@ -37,10 +37,8 @@ const collectMissing = (body) => {
   if (!body.frn) missing.push('FRN')
   if (!body.crn) missing.push('CRN')
   if (!body.submissionDateTime) missing.push('Submission date/time')
-  if (!body.account || typeof body.account !== 'object')
-    missing.push('Account information')
-  if (!body.country || typeof body.country !== 'object')
-    missing.push('Country information')
+  if (!body.account || typeof body.account !== 'object') { missing.push('Account information') }
+  if (!body.country || typeof body.country !== 'object') { missing.push('Country information') }
   return missing
 }
 
@@ -50,10 +48,8 @@ const collectValidateMissing = (body) => {
   if (!body.frn) missing.push('FRN')
   if (!body.crn) missing.push('CRN')
   if (!body.submissionDateTime) missing.push('Submission date/time')
-  if (!body.account || typeof body.account !== 'object')
-    missing.push('Account information')
-  if (!body.country || typeof body.country !== 'object')
-    missing.push('Country information')
+  if (!body.account || typeof body.account !== 'object') { missing.push('Account information') }
+  if (!body.country || typeof body.country !== 'object') { missing.push('Country information') }
   return missing
 }
 
@@ -174,8 +170,7 @@ const buildValidateSuccess = (status, account) => {
   }
   if (account.iban) response.account.iban = String(account.iban)
   if (account.bank) {
-    if (account.bank.name)
-      response.account.bank.name = String(account.bank.name)
+    if (account.bank.name) { response.account.bank.name = String(account.bank.name) }
     const sortCode = normaliseSortCode(account.bank.sortCode)
     if (sortCode) response.account.bank.sortCode = sortCode
     if (account.bank.swiftCode) {
@@ -245,7 +240,7 @@ export const bank = [
           h,
           400,
           UPSTREAM_ERROR_CODE,
-          `{"data":null,"success":false,"errorString":"Organisation not found."}`
+          '{"data":null,"success":false,"errorString":"Organisation not found."}'
         )
       }
 
@@ -329,7 +324,7 @@ export const bank = [
           h,
           400,
           UPSTREAM_ERROR_CODE,
-          `{"data":null,"success":false,"errorString":"Organisation not found."}`
+          '{"data":null,"success":false,"errorString":"Organisation not found."}'
         )
       }
 

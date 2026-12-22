@@ -1,3 +1,4 @@
+import { beforeAll, describe, expect, test } from 'vitest'
 import Hapi from '@hapi/hapi'
 import { sitiagri } from '../../../../../src/routes/kits-v1/siti-agri.js'
 import { loadSchema } from '../../../../../src/utils/validatePayload.js'
@@ -19,7 +20,7 @@ describe('Fake Land Use data', () => {
     ])
   })
 
-  it('should GET fake Land Use data conforming to the schema', async () => {
+  test('should GET fake Land Use data conforming to the schema', async () => {
     const { result, statusCode } = await server.inject({
       method: 'GET',
       url: '/SitiAgriApi/cv/landUseByBusinessParcel/sheet/SS7607/parcel/9466/sbi/822222222/list'
@@ -33,7 +34,7 @@ describe('Fake Land Use data', () => {
     )
   })
 
-  it('should GET Land Use data with overrides defined in the id-lookups', async () => {
+  test('should GET Land Use data with overrides defined in the id-lookups', async () => {
     const { result, statusCode } = await server.inject({
       method: 'GET',
       url: '/SitiAgriApi/cv/landUseByBusinessParcel/sheet/SS7607/parcel/9466/sbi/811111111/list'
@@ -51,7 +52,7 @@ describe('Fake Land Use data', () => {
     )
   })
 
-  it('should GET no land use data', async () => {
+  test('should GET no land use data', async () => {
     const { result, statusCode } = await server.inject({
       method: 'GET',
       url: '/SitiAgriApi/cv/landUseByBusinessParcel/sheet/SS7607/parcel/9466/sbi/800000000/list'
@@ -62,7 +63,7 @@ describe('Fake Land Use data', () => {
     expect(result.data.length).toBe(0)
   })
 
-  it('should GET same fake generated land use data', async () => {
+  test('should GET same fake generated land use data', async () => {
     const { result, statusCode } = await server.inject({
       method: 'GET',
       url: '/SitiAgriApi/cv/landUseByBusinessParcel/sheet/SS7607/parcel/9466/sbi/822222222/list'
@@ -77,7 +78,7 @@ describe('Fake Land Use data', () => {
     expect(result.data[0].lu_code).toBe('FZGZK')
   })
 
-  it('should GET same fake generated land use data with pointInTime filter', async () => {
+  test('should GET same fake generated land use data with pointInTime filter', async () => {
     const { result, statusCode } = await server.inject({
       method: 'GET',
       url: '/SitiAgriApi/cv/landUseByBusinessParcel/sheet/SS7607/parcel/9466/sbi/822222222/list?pointInTime=2023-01-30+12:25:23'
@@ -92,7 +93,7 @@ describe('Fake Land Use data', () => {
     expect(result.data[0].lu_code).toBe('FZGZK')
   })
 
-  it('should return 404 when pointInTime filter is not conform to the expected pattern', async () => {
+  test('should return 404 when pointInTime filter is not conform to the expected pattern', async () => {
     const { statusCode } = await server.inject({
       method: 'GET',
       url: '/SitiAgriApi/cv/landUseByBusinessParcel/sheet/SS7607/parcel/9466/sbi/822222222/list?pointInTime=2023-01-30'
@@ -100,7 +101,7 @@ describe('Fake Land Use data', () => {
     expect(statusCode).toBe(404)
   })
 
-  it('should return empty array when no parcel found', async () => {
+  test('should return empty array when no parcel found', async () => {
     const { statusCode, result } = await server.inject({
       method: 'GET',
       url: '/SitiAgriApi/cv/landUseByBusinessParcel/sheet/SS7607/parcel/NOTFOUND/sbi/811111111/list'
@@ -109,7 +110,7 @@ describe('Fake Land Use data', () => {
     expect(result.data.length).toBe(0)
   })
 
-  it('should return empty array when no sheet found', async () => {
+  test('should return empty array when no sheet found', async () => {
     const { statusCode, result } = await server.inject({
       method: 'GET',
       url: '/SitiAgriApi/cv/landUseByBusinessParcel/sheet/NOTFOUND/parcel/9466/sbi/811111111/list'
@@ -118,7 +119,7 @@ describe('Fake Land Use data', () => {
     expect(result.data.length).toBe(0)
   })
 
-  it('should return 403 when the SBI is not 9 digits', async () => {
+  test('should return 403 when the SBI is not 9 digits', async () => {
     // arrange / act
     const { statusCode } = await server.inject({
       method: 'GET',

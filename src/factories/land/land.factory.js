@@ -136,9 +136,9 @@ const retrieveParcelsInGroup = (orgId, group) => {
   const parcels = parcelsDetailsGeo.map(({ parcel }) => parcel)
   return group
     ? parcels.filter((parcel) =>
-        // A hand-written parcel might not have a sheetId
-        (parcel.properties.sheetId ?? '').startsWith(group)
-      )
+    // A hand-written parcel might not have a sheetId
+      (parcel.properties.sheetId ?? '').startsWith(group)
+    )
     : parcels
 }
 

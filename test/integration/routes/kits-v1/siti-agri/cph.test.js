@@ -1,3 +1,4 @@
+import { beforeAll, describe, expect, test } from 'vitest'
 import Hapi from '@hapi/hapi'
 import { sitiagri } from '../../../../../src/routes/kits-v1/siti-agri.js'
 import { loadSchema } from '../../../../../src/utils/validatePayload.js'
@@ -18,7 +19,7 @@ describe('Fake CPH data', () => {
     ])
   })
 
-  it('should GET fake CPH data conforming to the schema', async () => {
+  test('should GET fake CPH data conforming to the schema', async () => {
     const { result, statusCode } = await server.inject({
       method: 'GET',
       url: '/SitiAgriApi/cv/cphByBusiness/sbi/822222222/list'
@@ -28,7 +29,7 @@ describe('Fake CPH data', () => {
     expect(result.data.every((cph) => cph.sbi === '822222222')).toBe(true)
   })
 
-  it('should GET CPH data with overrides defined in the id-lookups', async () => {
+  test('should GET CPH data with overrides defined in the id-lookups', async () => {
     const { result, statusCode } = await server.inject({
       method: 'GET',
       url: '/SitiAgriApi/cv/cphByBusiness/sbi/890000001/list'

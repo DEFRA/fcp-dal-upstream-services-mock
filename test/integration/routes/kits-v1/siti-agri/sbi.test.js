@@ -1,3 +1,4 @@
+import { beforeAll, describe, expect, test } from 'vitest'
 import Hapi from '@hapi/hapi'
 import { sitiagri } from '../../../../../src/routes/kits-v1/siti-agri.js'
 
@@ -20,7 +21,7 @@ describe('SitiAgri lists by SBI, as upstream checks the SBI', () => {
   const get = (url) => server.inject({ method: 'GET', url })
 
   describe.each(Object.entries(lists))('%s', (_, url) => {
-    it.each([
+    test.each([
       '899999999',
       '012345678' // sfd-id-check: allow - a leading zero can't be in the synthetic range
     ])(
@@ -35,7 +36,7 @@ describe('SitiAgri lists by SBI, as upstream checks the SBI', () => {
       }
     )
 
-    it.each([
+    test.each([
       '12345678',
       '9000000000',
       '+812345678',
@@ -52,7 +53,7 @@ describe('SitiAgri lists by SBI, as upstream checks the SBI', () => {
     })
   })
 
-  it.each([
+  test.each([
     ['cphs', lists.cphs],
     ['land use', lists['land use']]
   ])(
