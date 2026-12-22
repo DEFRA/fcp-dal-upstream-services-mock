@@ -66,7 +66,6 @@
     "vitest": "5.1.2"
   },
   "overrides": {
-    "js-yaml": "^4.2.0",
     "form-data": "^4.0.6",
     "dompurify": "^3.4.11",
     "fast-uri": "^3.1.9",
