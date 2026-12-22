@@ -55,7 +55,7 @@
     "husky": "^9.1.6",
     "nodemon": "^3.1.7",
     "prettier": "^3.10.2",
-    "tough-cookie": "^6.0.2",
+    "tough-cookie": "^6.1.0",
     "vitest": "5.1.2",
     "fcp-sfd-core": "github:DEFRA/fcp-sfd-core#95f58ade56b2d0dd0f15bdcba6a5f37a54bcc939"
   },
