@@ -520,16 +520,18 @@ export const unrecognisedAuthorisationField = (payload) => {
     return undefined
 
   const bodyField = unknownField(payload, ['personRoles', 'personPrivileges'])
-  if (bodyField) return `Unrecognized field "${bodyField}" in body`
+  if (bodyField !== undefined)
+    return `Unrecognized field "${bodyField}" in body`
 
   const roleField = unknownEntryField(payload.personRoles, ['personId', 'role'])
-  if (roleField) return `Unrecognized field "${roleField}" in personRoles`
+  if (roleField !== undefined)
+    return `Unrecognized field "${roleField}" in personRoles`
 
   const privilegeField = unknownEntryField(payload.personPrivileges, [
     'personId',
     'privilegeNames'
   ])
-  if (privilegeField)
+  if (privilegeField !== undefined)
     return `Unrecognized field "${privilegeField}" in personPrivileges`
 
   return undefined
