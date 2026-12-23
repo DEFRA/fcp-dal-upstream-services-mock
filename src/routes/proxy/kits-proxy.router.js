@@ -14,7 +14,7 @@ const ALLOWED_REQUEST_HEADERS = new Set([
   'content-type',
   'accept'
 ])
-const ALLOWED_RESPONSE_HEADERS = new Set(['content-type', 'allow'])
+const ALLOWED_RESPONSE_HEADERS = new Set(['content-type'])
 
 const extractRequestHeaders = (headers) =>
   Object.fromEntries(
