@@ -33,7 +33,7 @@
   "author": "Defra DDTS",
   "license": "OGL-UK-3.0",
   "dependencies": {
-    "@apidevtools/swagger-parser": "12.1.0",
+    "@apidevtools/swagger-parser": "13.1.0",
     "@defra/hapi-tracing": "1.30.2",
     "@elastic/ecs-pino-format": "1.5.0",
     "@faker-js/faker": "10.5.0",
@@ -66,7 +66,6 @@
     "vitest": "5.1.2"
   },
   "overrides": {
-    "js-yaml": "^4.2.0",
     "form-data": "^4.0.6",
     "dompurify": "^3.4.11",
     "fast-uri": "^3.1.9",
