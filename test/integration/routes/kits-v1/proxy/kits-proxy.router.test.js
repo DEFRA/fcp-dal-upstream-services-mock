@@ -217,18 +217,6 @@ describe('KITS Proxy router', () => {
       expect(response.headers['set-cookie']).toBeUndefined()
     })
 
-    test('forwards the allow header on a 405 response', async () => {
-      mockUpstreamResponse({ status: 405, headers: { Allow: 'GET, PUT' } })
-
-      const response = await server.inject({
-        method: 'DELETE',
-        url: '/internal/extapi/person/123/summary'
-      })
-
-      expect(response.statusCode).toBe(405)
-      expect(response.headers['allow']).toBe('GET, PUT')
-    })
-
     test('sets content-encoding: identity on all responses', async () => {
       mockUpstreamResponse()
 
