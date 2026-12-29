@@ -24,6 +24,7 @@ const formatters = {
   ecs: {
     ...ecsTransform,
     formatters: {
+      ...ecsTransform.formatters,
       log (object, ...rest) {
         return ecsTransform.formatters.log(
           customTransform.formatters.log(object),
