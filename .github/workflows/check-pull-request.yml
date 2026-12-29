@@ -10,6 +10,11 @@ on:
       - reopened
       - synchronize
       - ready_for_review
+  merge_group:
+    branches:
+      - main
+    types:
+      - checks_requested
 
 permissions:
   contents: read
@@ -24,6 +29,10 @@ jobs:
 
       - name: Check for real-looking CRNs and SBIs
         uses: DEFRA/fcp-sfd-core/.github/actions/check-synthetic-ids@95f58ade56b2d0dd0f15bdcba6a5f37a54bcc939 # main
+        with:
+          # Without a base the check silently skips merge queue runs.
+          # Empty for pull_request events, where the action works out its own base.
+          base: ${{ github.event.merge_group.base_sha }}
 
       - name: Dependency Review
         uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
