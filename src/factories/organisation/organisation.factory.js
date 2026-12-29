@@ -251,17 +251,11 @@ const generateOrganisation = (orgId, sbi, overrides = {}) => {
     correspondenceMobile: faker.phone.number(),
     correspondenceFax: null,
     taxRegistrationNumber: nullOrFake(() => faker.string.numeric(9)),
-    businessType: {
-      id: faker.number.int({ min: 164946, max: 964946 }),
-      type: 'Not Specified'
-    },
+    businessType: { ...faker.helpers.arrayElement(businessTypes) },
     // businessReference is actually FRN! and will always be overridden!
     // but keeping this step to ensure the rest of the data remains consistent
     businessReference: faker.string.numeric(10),
-    legalStatus: {
-      id: faker.number.int({ min: 164946, max: 964946 }),
-      type: 'Sole Proprietorship'
-    },
+    legalStatus: { ...faker.helpers.arrayElement(legalStatuses) },
     dateStartedFarming: faker.date.past().toISOString(),
     companiesHouseRegistrationNumber: nullOrFake(() =>
       faker.string.alphanumeric(8)
